@@ -66,8 +66,8 @@
     {
       "path": "assets/site.css",
       "scope": "PUBLIC_SITE",
-      "bytes": 20326,
-      "sha256": "e08b044181b61f70396c99b32cecc3e6396a6d98321cebf5bda506f5b73699e6"
+      "bytes": 20372,
+      "sha256": "d8548b80bc7730abaa97cfded3811936d7223d50b13729f021a9844f5fd6822a"
     },
     {
       "path": "assets/site.js",
