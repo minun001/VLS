@@ -21,7 +21,7 @@
 .example-panel.expanded{position:fixed;inset:0;z-index:100}
 .example-panel:fullscreen .canvas-grid,.example-panel.expanded .canvas-grid{max-width:1800px;margin-inline:auto}
 .example-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:14px}
-.example-heading h2{font-size:clamp(1.35rem,2.6vw,2.05rem);font-weight:620;margin-top:4px;letter-spacing:-.055em}
+.example-heading h2{color:#edf6fc;font-size:clamp(1.35rem,2.6vw,2.05rem);font-weight:620;margin-top:4px;letter-spacing:-.055em}
 .example-source{font-size:.78rem;letter-spacing:.02em;color:#b5c5d4}
 .canvas-grid{display:grid;grid-template-columns:minmax(0,2.38fr) minmax(0,1fr);gap:14px}
 .canvas-grid figure{margin:0;min-width:0}
@@ -35,7 +35,7 @@
 .scrub-area input[type=range]{width:100%;min-width:0;accent-color:#e9c778}
 .clock{font-variant-numeric:tabular-nums;font-size:.84rem;color:#b9c9d8;white-space:nowrap}
 .example-details{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-top:1px solid #293a4a;gap:20px;padding-top:15px}
-.example-decision h3{font-weight:630;font-size:clamp(1.15rem,1.8vw,1.44rem);margin-block:6px 5px}
+.example-decision h3{color:#edf6fc;font-weight:630;font-size:clamp(1.15rem,1.8vw,1.44rem);margin-block:6px 5px}
 .example-decision p:not(.example-source){color:#c6d5e2;font-size:.88rem}
 .decision-state{display:inline-block;margin-top:11px;color:#f1cb79;font-size:.78rem;font-weight:620}
 [data-mode=ABSTAIN] .decision-state{color:#c7d2db}

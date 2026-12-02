@@ -14,11 +14,11 @@ function loadScene(project,signal) {
 
 function ExampleRecord({ record, view }) {
   const prediction = view==='prediction';
-  const lanes = {'A':'동일 차로 전방','B':'우측에서 차로 경계 방향','C':'좌측 인접 차로'};
+  const observedRole = actor => actor.id==='A'?'동일 차로 전방':actor.id==='C'?'좌측 인접 차로':actor.x>2.8?'우측 인접 차로':'우측 차로 경계 인근';
   return <div className="record-list" aria-label={prediction?'Prediction TKG 예시':'Observation TKG 예시'}>
     {record.actors.map(actor=><div key={actor.id}>
       <code>{prediction?'P':'O'}-{record.index+1}-{actor.id}</code>
-      <span>{prediction?'차량 '+actor.id+' · +1 / +3 / +5초 표시':'Ego → 차량 '+actor.id+' · '+lanes[actor.id]}</span>
+      <span>{prediction?'차량 '+actor.id+' · +1 / +3 / +5초 표시':'Ego → 차량 '+actor.id+' · '+observedRole(actor)}</span>
     </div>)}
   </div>;
 }
