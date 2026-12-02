@@ -1,0 +1,63 @@
+.panel,.control-bar {background:var(--raised);border:1px solid var(--edge);border-radius:12px;padding:13px;min-width:0}
+.panel-title {display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:1px 0 11px}
+.panel-title h2 {font-size:15px;letter-spacing:-.025em;line-height:1.35}
+.control-bar {display:grid;grid-template-columns:repeat(7,minmax(92px,1fr)) auto;gap:10px;align-items:end}
+.control-actions {margin-bottom:1px;justify-content:end;min-width:150px}
+.control-bar button[aria-haspopup=listbox] {max-width:100%}
+.context-line {display:flex;gap:7px clamp(18px,2vw,32px);flex-wrap:wrap;margin:12px 0;color:var(--muted)}
+.context-line span {display:flex;gap:7px;align-items:baseline}
+.context-line small {font-size:11px}
+.context-line strong {color:var(--main);font-size:12px;font-variant-numeric:tabular-nums}
+.workspace {display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,30%);gap:13px;align-items:start;margin-bottom:13px}
+.media-column {display:grid;grid-template-columns:1fr;gap:13px}
+.video,.rgb-overlay,.topview {width:100%;display:block;border-radius:7px}
+.video,.rgb-overlay {background:#121a20}
+.video {aspect-ratio:16/5;object-fit:contain}
+.rgb-overlay {position:relative;overflow:hidden}
+.rgb-overlay img {display:block;width:100%;height:auto}
+.rgb-overlay svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.figure-title {display:flex;align-items:center;justify-content:space-between;gap:7px;margin:9px 0 6px;color:var(--muted)}
+.figure-title h3 {font-size:12px;font-weight:600}
+.bbox-label {font:700 25px var(--font-family-body);paint-order:stroke;stroke:#111820;stroke-width:5px}
+.topview {background:var(--chart);aspect-ratio:560/330}
+.topview text {font-family:var(--font-family-body);font-size:10px;fill:#cad9e2}
+.topview .vehicle-label {font-weight:700}
+.gridline {stroke:#384b59;stroke-width:1}
+.legend,.maneuvers {display:flex;gap:8px 15px;flex-wrap:wrap;margin-top:8px;color:var(--muted);font-size:11px}
+.legend span {display:inline-flex;align-items:center;gap:5px}
+.legend span:before {content:'';height:2px;width:14px;background:#7bc6d7;display:inline-block}
+.legend .dashed:before {height:0;border-top:2px dashed #a7bde4;background:none}
+.legend .ego-legend:before {background:var(--geometry)}
+.legend .raw-legend:before {background:#c69c51}
+.maneuvers span {padding:3px 7px;border-radius:4px;background:var(--soft)}
+.minor,.empty {color:var(--muted);font-size:12px}
+p.minor,p.empty {margin-top:7px;line-height:1.6}
+.media-empty {display:grid;place-items:center;min-height:130px;border-radius:7px;background:var(--soft);padding:16px;text-align:center;color:var(--muted)}
+.publish {border-radius:7px;display:grid;gap:3px;padding:10px;background:var(--soft);border-left:3px solid var(--strong-edge)}
+.publish strong {font-size:22px;letter-spacing:-.025em}
+.publish-supported {border-color:var(--geometry)}
+.publish-supported strong {color:var(--geometry)}
+.publish-held {border-color:#c09b61}
+.facts {margin-top:10px}
+.facts div {display:flex;justify-content:space-between;align-items:flex-start;gap:6px;margin-bottom:8px}
+.facts dt {color:var(--muted);font-size:12px}
+.facts dd {text-align:right;overflow-wrap:anywhere}
+.explanation {margin:11px 0;padding-top:9px;border-top:1px solid var(--edge)}
+.explanation h3 {font-size:12px;color:var(--accent);margin-bottom:5px}
+.explanation p {line-height:1.57;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
+.disclosure {border-top:1px solid var(--edge);margin-top:8px;padding-top:8px}
+.disclosure summary {cursor:pointer;color:var(--muted);font-size:12px}
+pre {max-height:44vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0;padding:9px;background:var(--soft);border-radius:6px;font:12px/1.55 var(--font-family-code)}
+.timeline-controls,.hash-grid,.review-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.hash-grid {margin:9px 0}
+.hash-grid div {min-width:0;border:1px solid var(--edge);border-radius:6px;padding:7px 9px}
+.hash-grid strong,.hash-grid code {display:block}
+.hash-grid strong {font-size:11px;color:var(--muted);margin-bottom:3px}
+code {overflow-wrap:anywhere;font:12px/1.45 var(--font-family-code)}
+.table-scroll {overflow:auto;max-width:100%}
+.table-scroll [role=cell],.table-scroll td {overflow-wrap:anywhere}
+main > .panel + .panel {margin-top:13px}
+.pages {display:grid;gap:13px}
+.check {display:inline-flex;align-items:center;gap:7px;cursor:pointer}
+.check input {accent-color:var(--accent);width:15px;height:15px}
+.checks {font-size:13px;margin:11px 0}

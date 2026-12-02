@@ -1,0 +1,13 @@
+{
+  "name": "vls-public-pages",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/preview.mjs",
+    "stage-pages": "node scripts/stage-pages.mjs"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

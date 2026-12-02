@@ -1,0 +1,2 @@
+# Keep the staged Pages files byte-identical to their publication manifest.
+docs/** -text

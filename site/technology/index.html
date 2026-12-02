@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="전방 영상에서 Observation TKG, DTGCA 예측, VLM 판단으로 이어지는 연구 기술입니다."><title>Technology — VLS</title><link rel="icon" href="/VLS/assets/favicon.png" type="image/png"><link rel="stylesheet" href="/VLS/assets/site.css"><script src="/VLS/assets/site.js" defer></script></head>
+<body class="page-technology"><a class="skip" href="#main">본문으로 이동</a><header class="site-header"><div class="shell site-bar"><a class="wordmark" href="/VLS/" aria-label="VLS 홈"><span class="wordmark-sign" aria-hidden="true"></span>VLS</a><nav class="site-nav" aria-label="주요 페이지" lang="en"><a href="/VLS/technology/" aria-current="page">Technology</a>
+<a href="/VLS/experience/">Experience</a>
+<a href="/VLS/research/">Research</a></nav><a class="button studio-entry" href="/VLS/studio/" lang="en">Driving Studio ↗</a></div></header>
+<main id="main">
+<section class="shell intro tech-intro"><h1>Technology</h1><p>전방 영상에서 미래 교통상황과 판단 근거까지.</p></section>
+<nav class="shell pipeline-index" aria-label="처리 단계"><a href="#perceive">Perceive</a><a href="#represent">Represent</a><a href="#predict">Predict</a><a href="#understand">Understand</a><a href="#decide">Decide</a><a href="#explain">Explain</a></nav>
+<section class="technology-step paper-section" id="perceive" aria-labelledby="perceive-title">
+  <div class="shell tech-public-grid">
+    <div><p class="step-label" lang="en">Perceive</p><h2 id="perceive-title">전방 영상에서 차량을 관측합니다.</h2><p>차량을 검출하고 추적합니다. 도로 영역, 차로 경계와 깊이 정보를 함께 사용합니다.</p></div>
+    <figure class="record-figure"><img src="/VLS/assets/road-example.webp" alt="Perceive 단계의 자체 제작 시각화 예시" width="1280" height="640" loading="lazy"><figcaption><span>Perceive</span><span>자체 제작 예시</span></figcaption></figure>
+  </div></section>
+<section class="technology-step " id="represent" aria-labelledby="represent-title">
+  <div class="shell tech-public-grid">
+    <div><p class="step-label" lang="en">Represent</p><h2 id="represent-title">시간에 따른 차량 관계를 연결합니다.</h2><p>Observation TKG가 관측 시각, 차량 ID, 공간 관계와 과거 움직임을 연결합니다.</p></div>
+    <figure class="record-figure"><img src="/VLS/assets/graph-example.webp" alt="Represent 단계의 자체 제작 시각화 예시" width="1280" height="640" loading="lazy"><figcaption><span>Represent</span><span>자체 제작 예시</span></figcaption></figure>
+  </div></section>
+<section class="technology-step paper-section" id="predict" aria-labelledby="predict-title">
+  <div class="shell tech-public-grid">
+    <div><p class="step-label" lang="en">Predict</p><h2 id="predict-title">앞으로 5초의 움직임을 예측합니다.</h2><p>DTGCA의 B05는 미래 궤적과 차량쌍 관계를, M08은 차로 변경 등 기동 방향을 제공합니다.</p></div>
+    <figure class="record-figure"><img src="/VLS/assets/graph-example.webp" alt="Predict 단계의 자체 제작 시각화 예시" width="1280" height="640" loading="lazy"><figcaption><span>Predict</span><span>자체 제작 예시</span></figcaption></figure>
+  </div></section>
+<section class="technology-step " id="understand" aria-labelledby="understand-title">
+  <div class="shell tech-public-grid">
+    <div><p class="step-label" lang="en">Understand</p><h2 id="understand-title">교통상황과 자차 관련성을 해석합니다.</h2><p>VLM은 RGB, 관측 TKG, 예측 TKG를 함께 읽습니다. 관측 사실과 미래 예측의 출처를 유지합니다.</p></div>
+    <figure class="record-figure"><img src="/VLS/assets/road-example.webp" alt="Understand 단계의 자체 제작 시각화 예시" width="1280" height="640" loading="lazy"><figcaption><span>Understand</span><span>자체 제작 예시</span></figcaption></figure>
+  </div></section>
+<section class="technology-step paper-section" id="decide" aria-labelledby="decide-title">
+  <div class="shell tech-public-grid">
+    <div><p class="step-label" lang="en">Decide</p><h2 id="decide-title">조건부 판단과 보류를 기록합니다.</h2><p>종방향과 횡방향 대응을 분리하고, 추가 정보가 필요한 경우 판단 보류를 표시합니다.</p></div>
+    <figure class="record-figure"><img src="/VLS/assets/road-example.webp" alt="Decide 단계의 자체 제작 시각화 예시" width="1280" height="640" loading="lazy"><figcaption><span>Decide</span><span>자체 제작 예시</span></figcaption></figure>
+  </div></section>
+<section class="technology-step " id="explain" aria-labelledby="explain-title">
+  <div class="shell tech-public-grid">
+    <div><p class="step-label" lang="en">Explain</p><h2 id="explain-title">행동을 판단 근거에 연결합니다.</h2><p>같은 Decision Record에 맞춰 AR 안내, 관련 차량, 근거와 설명을 표시합니다.</p></div>
+    <figure class="record-figure"><img src="/VLS/assets/graph-example.webp" alt="Explain 단계의 자체 제작 시각화 예시" width="1280" height="640" loading="lazy"><figcaption><span>Explain</span><span>자체 제작 예시</span></figcaption></figure>
+  </div></section>
+<section class="shell section final-cta"><div><h2>예시를 직접 탐색하세요.</h2></div><a class="button" href="/VLS/studio/">Driving Studio ↗</a></section>
+</main>
+<footer class="site-footer"><div class="shell footer-bar"><div><a class="wordmark" href="/VLS/"><span class="wordmark-sign" aria-hidden="true"></span>VLS</a><p>Predictive Driving Intelligence · 연구용 시제품</p></div><nav aria-label="관련 페이지" lang="en"><a href="/VLS/technology/" aria-current="page">Technology</a>
+<a href="/VLS/experience/">Experience</a>
+<a href="/VLS/research/">Research</a><a href="/VLS/studio/">Studio</a><a href="/VLS/presentation/">Presentation</a></nav></div></footer></body></html>
