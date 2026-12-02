@@ -1,15 +1,25 @@
-export const scopes = ['observation_video','anchor_image','tracks','observation_tkg',
-  'prediction_tkg','b05_m08','ego_paths','vlm_results'] as const;
+export const scopes = ['observation_video', 'demonstration_video', 'anchor_image', 'tracks',
+  'observation_tkg', 'prediction_tkg', 'future_prediction', 'ego_paths', 'vlm_results', 'timeline'] as const;
+export const categories = ['continuous', 'interaction', 'maneuver', 'advisory', 'uncertainty'] as const;
 
 type Scope = typeof scopes[number];
 type Asset = { path: string; scope: Scope };
-export type Scene = { id: string; label: string; fps?: number; assets: Asset[] };
+export type Scene = {
+  id: string;
+  label: string;
+  category?: typeof categories[number];
+  fps?: number;
+  reference_seconds?: number;
+  assets: Asset[];
+};
 export type Catalogue = { version: 1; scenes: Scene[] };
 export type Approval = Asset & { status: 'APPROVED_FOR_INTERNET'; sha256: string; license: string; attribution: string; approvalRef: string };
 export type ApprovalManifest = { version: 1; entries: Approval[] };
 export const catalogueFile = 'data/PUBLIC_REPLAY_MANIFEST.json';
 export const approvalFile = 'data/PUBLIC_DATA_APPROVAL_MANIFEST.json';
-const jsonScopes: readonly Scope[] = ['tracks','observation_tkg','prediction_tkg','b05_m08','ego_paths','vlm_results'];
+const jsonScopes: readonly Scope[] = [
+  'tracks', 'observation_tkg', 'prediction_tkg', 'future_prediction', 'ego_paths', 'vlm_results', 'timeline',
+];
 
 function check(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -19,8 +29,9 @@ function validateAsset(asset: Asset) {
   check(asset && scopes.includes(asset.scope), '지원되지 않는 공개 자료 유형');
   check(typeof asset.path === 'string' && /^data\/replay\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:json|mp4|webm|jpg|png|webp)$/.test(asset.path), '허용되지 않는 정적 자료 경로');
   const extension = asset.path.split('.').at(-1);
+  const video = asset.scope === 'observation_video' || asset.scope === 'demonstration_video';
   const valid = jsonScopes.includes(asset.scope) ? extension === 'json'
-    : asset.scope === 'observation_video' ? ['mp4','webm'].includes(extension ?? '')
+    : video ? ['mp4','webm'].includes(extension ?? '')
     : ['jpg','png','webp'].includes(extension ?? '');
   check(valid, '자료 유형과 확장자가 일치하지 않습니다.');
 }
@@ -40,7 +51,9 @@ export function approvedCatalogue(catalogue: Catalogue, manifest: ApprovalManife
   const usedFiles = new Set<string>();
   for (const scene of catalogue.scenes) {
     check(scene && /^[a-zA-Z0-9_-]+$/.test(scene.id) && !sceneIds.has(scene.id) && typeof scene.label === 'string' && scene.label.trim(), '장면 식별 정보 오류');
+    check(scene.category === undefined || categories.includes(scene.category), '지원되지 않는 공개 장면 종류');
     check(scene.fps === undefined || (Number.isFinite(scene.fps) && scene.fps > 0), '재생 프레임 속도 오류');
+    check(scene.reference_seconds === undefined || (Number.isFinite(scene.reference_seconds) && scene.reference_seconds >= 0), '기준 재생 시각 오류');
     check(Array.isArray(scene.assets) && scene.assets.length > 0, '공개 장면에 승인 자료가 없습니다.');
     sceneIds.add(scene.id);
     const seen = new Set<Scope>();
@@ -51,6 +64,7 @@ export function approvedCatalogue(catalogue: Catalogue, manifest: ApprovalManife
       seen.add(asset.scope);
     }
     if (seen.has('observation_video')) check(scene.fps, '관측 영상에는 확인한 프레임 속도가 필요합니다.');
+    if (seen.has('timeline')) check(seen.has('observation_video'), '재생 시각과 연결된 관측 영상이 필요합니다.');
   }
   check(usedFiles.size === approved.size, 'Replay에서 참조하지 않는 공개 자료가 있습니다.');
   return { catalogue, approved };

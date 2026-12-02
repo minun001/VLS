@@ -42,7 +42,8 @@ await mkdir(out);
 const siteFiles = new Set([
   '.nojekyll','index.html','technology/index.html','experience/index.html','research/index.html',
   'assets/site.css','assets/site.js','assets/favicon.png','assets/road-example.webp','assets/graph-example.webp',
-  'assets/road-example.webm','assets/visualization.mjs','data/illustration.json'
+  'assets/road-example.webm','assets/visualization.mjs','data/illustration.json',
+  ...['perceive','represent','predict','understand','decide','explain'].map(stage=>'assets/flow-'+stage+'.webp')
 ]);
 for (const name of await filesUnder(site)) {
   assert(siteFiles.delete(name),'배포 대상에 등록되지 않은 제품 페이지 파일 '+name);
@@ -57,9 +58,14 @@ run(join(studio,'node_modules/typescript/bin/tsc'),['--noEmit']);
 run(join(studio,'node_modules/vite/bin/vite.js'),['build']);
 run(join(studio,'verify.mjs'),['--built']);
 await mkdir(join(out,'presentation'));
-await copyFile(join(out,'studio/index.html'),join(out,'presentation/index.html'));
+const studioHtml=await readFile(join(out,'studio/index.html'),'utf8');
+assert(studioHtml.includes('<title>Driving Studio — VLS</title>'),'Studio 페이지 제목을 확인하세요.');
+await writeFile(join(out,'presentation/index.html'),studioHtml.replace('<title>Driving Studio — VLS</title>','<title>Presentation — VLS</title>'));
 
 const list=[];
+const exampleMedia=/^assets\/(?:road-example|graph-example|flow-[a-z]+)\.(?:webm|webp)$/;
+const publicModelCodes=/(?<![A-Za-z0-9_])(?:[ABM]0[2458]|E(?:3|50|100)|Q-L[0-9]+-V[0-9]+|Phase\d{2,})(?![A-Za-z0-9_])/u;
+const experimentLabels=/(?:Ego Action LoRA|Context V\d+|Reconstruction V\d+|Run ID|Checkpoint|Adapter ID)\b/i;
 const textPaths=/\.(?:html|css|[cm]?js|json|md|txt)$/i;
 const prohibited=[
   /(?:ghp_|gho_|github_pat_)[A-Za-z0-9_]{20,}/,
@@ -74,9 +80,13 @@ for(const name of await filesUnder(out)){
   if(textPaths.test(name)){
     const text=bytes.toString('utf8');
     assert(!prohibited.some(pattern=>pattern.test(text)),'공개 제외 내용이 빌드에 포함됐습니다. '+name);
+    // Generated bundles share identifiers with dependency code. Match displayed string boundaries there.
+    const content=name.includes('/assets/') && name.endsWith('.js')
+      ? [...text.matchAll(/(["'`])([^\r\n]{0,250}?)\1/g)].map(match=>match[2]).join('\n') : text;
+    assert(!(publicModelCodes.test(content)||experimentLabels.test(content)),'공개 기술명 점검이 필요합니다. '+name);
   }
   const scope = name.startsWith('studio/data/replay/') ? 'APPROVED_RESEARCH_REPLAY'
-    : name.includes('example.') || name==='data/illustration.json' ? 'SELF_PRODUCED_ILLUSTRATION'
+    : exampleMedia.test(name) || name==='data/illustration.json' ? 'SELF_PRODUCED_ILLUSTRATION'
     : 'PUBLIC_SITE';
   list.push({path:name,scope,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});
 }

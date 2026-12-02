@@ -1,120 +1,158 @@
-import React, { useRef, useState } from 'react';
-import { Button } from '@astryxdesign/core/Button';
-import { Selector } from '@astryxdesign/core/Selector';
-import { Slider } from '@astryxdesign/core/Slider';
-import { CandidateTable, Code, DataTable, Decision, Panel, Topview, VideoPanel, col } from './studio-components';
-import { display } from './replay-adapter';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AnchorPanel, Decision, ReplayPanel, Topview, Transport, VideoPanel } from './studio-components.jsx';
+import { advisoryRecord, currentRecord, elapsedTime, isRecord, list, publicText, sameOriginMedia, spatialRecord, verifiedTimeline } from './replay-adapter.js';
+import './approved-replay.css';
 
+const categories = new Map([
+  ['continuous', '연속 주행'], ['interaction', '교통 상호작용'], ['maneuver', '차로 변경'],
+  ['advisory', '조건부 주행 판단'], ['uncertainty', '불확실성과 판단 보류'],
+]);
 
-const list = value => Array.isArray(value) ? value : [];
-const fields = ['observation_tkg','prediction_tkg'];
-const phases = Array.from({length:6},(_,value)=>({value,label:value ? '+'+value+'초' : '현재'}));
-const publicationLabels = Object.freeze({
-  VLM_RAW_CANDIDATE:'VLM 원안',
-  VLM_DIRECT_PUBLICATION:'VLM 직접 발행',
-  RULE_BASED_PUBLICATION:'규칙 기반 발행',
-  RULE_FALLBACK:'규칙 Fallback',
-  WITHHELD:'발행 보류',
-  ABSTAINED:'판단 보류',
-  INSUFFICIENT_EVIDENCE:'근거 부족',
-});
-
-function FrameControls({ video, fps }) {
-  function step(delta) {
-    const target = video.current;
-    if (!target || !Number.isFinite(target.duration)) return;
-    target.pause();
-    target.currentTime = Math.max(0, Math.min(Math.max(0,target.duration - 1/fps), target.currentTime + delta/fps));
+function ApprovedCredits({ scene, approvals }) {
+  const entries = new Map();
+  for (const asset of list(scene.assets)) {
+    const row = approvals.get(asset.path);
+    const label = publicText(row?.attribution);
+    const license = publicText(row?.license);
+    if (label && license) entries.set(label + ' · ' + license, true);
   }
-  return <div className="control-buttons">
-    <Button size="sm" onClick={()=>step(-1)}>이전 프레임</Button>
-    <Button size="sm" onClick={()=>step(1)}>다음 프레임</Button>
-  </div>;
+  return entries.size > 0 && <details className="approved-credits">
+    <summary>공개 자료 출처</summary>
+    <ul>{[...entries.keys()].map(label => <li key={label}>{label}</li>)}</ul>
+  </details>;
 }
 
-function GraphPanel({ data, focus, setFocus }) {
-  const [source,setSource]=useState(fields[0]);
-  const graph = data[source];
-  const ids = [...new Set([...list(graph?.actors).map(item=>item.id),
-    ...list(graph?.relations).flatMap(item=>list(item.vehicle_ids))].filter(value=>value!=null).map(String))];
-  const matches = item => !focus || list(item.vehicle_ids).map(String).includes(focus);
-  return <Panel title="Graph Inspector">
-    <div className="controls">
-      <Selector label="관계 출처" size="sm" value={source} onChange={value=>{if(value){setSource(value);setFocus(null);}}}
-        options={[{value:fields[0],label:'Observation TKG'},{value:fields[1],label:'Prediction TKG'}]}/>
-      {ids.length>0&&<Selector label="차량 ID" size="sm" value={focus??'all'}
-        onChange={value=>setFocus(!value||value==='all'?null:value)}
-        options={[{value:'all',label:'전체 차량'},...ids.map(value=>({value,label:'#'+value}))]}/>}
-    </div>
-    {!graph ? <p className="minor">이 범위에 공개 승인된 그래프가 없습니다.</p> :
-      <DataTable data={list(graph.relations).filter(matches).map((item,index)=>({...item,key:index}))}
-        columns={[col('evidence_id','근거 ID'),col('vehicle_ids','차량',item=>list(item.vehicle_ids).join(' · ')),
-          col('relation','관계',item=>display(item.relation??item.relation_type??item.label))]}
-        empty="선택한 범위에서 공개된 관계가 없습니다."/>}
-    <Code title="그래프 JSON" value={graph}/>
-  </Panel>;
+function useObservationClock(source) {
+  const ref = useRef(null);
+  const [clock, setClock] = useState({});
+  const [frame, setFrame] = useState();
+  const [seeking, setSeeking] = useState(false);
+  const [position, setPosition] = useState(0);
+  const [unavailable, setUnavailable] = useState(false);
+  useLayoutEffect(() => {
+    const media = ref.current;
+    if (!media) return undefined;
+    const frameClock = typeof media.requestVideoFrameCallback === 'function';
+    const metadata = () => setClock({
+      duration: media.duration,
+      width: media.videoWidth,
+      height: media.videoHeight,
+      frameClock,
+    });
+    const position = () => setPosition(media.currentTime);
+    const loaded = () => { metadata(); position(); };
+    const listeners = {
+      loadedmetadata: metadata,
+      durationchange: metadata,
+      resize: metadata,
+      loadeddata: loaded,
+      timeupdate: position,
+      seeking: () => { setFrame(undefined); setSeeking(true); },
+      seeked: () => { position(); setSeeking(false); },
+      error: () => { setUnavailable(true); setFrame(undefined); },
+    };
+    for (const [event, listener] of Object.entries(listeners)) media.addEventListener(event, listener);
+    loaded();
+    setFrame(undefined);
+    setSeeking(media.seeking);
+    setUnavailable(Boolean(media.error));
+
+    let request;
+    const onFrame = (_now, metadata) => {
+      setFrame(metadata.mediaTime);
+      request = media.requestVideoFrameCallback(onFrame);
+    };
+    if (frameClock) request = media.requestVideoFrameCallback(onFrame);
+    return () => {
+      if (request !== undefined) media.cancelVideoFrameCallback(request);
+      for (const [event, listener] of Object.entries(listeners)) media.removeEventListener(event, listener);
+    };
+  }, [source]);
+  return { ref, clock, frame, position, seeking, unavailable };
 }
 
-function ModelPanel({ row }) {
-  if (!row) return <p className="minor">공개 승인된 저장 모델 결과가 없습니다.</p>;
-  const stage = row.publication_kind;
-  const evidence = <div className="evidence">
-    {stage && <p>발행 유형 · {publicationLabels[stage]??display(stage)}</p>}
-    <Code title="Why This Path?" value={row.why_this_path}/>
-    <Code title="Why Not Other Paths?" value={row.why_not_other_paths}/>
-    <Code title="Evidence Verification" value={row.evidence_verification}/>
-    <Code title="Language–Action Consistency" value={row.language_action_consistency}/>
-    <Code title="VLM 실제 생성 원문" value={row.raw_generated_answer}/>
-  </div>;
-  return <Decision row={row} showEvidence={evidence}/>;
-}
+export default function SceneReplay({ scene, data, approvals, presenting }) {
+  const observation = sameOriginMedia(data.observation_video);
+  const demonstration = sameOriginMedia(data.demonstration_video);
+  const anchor = sameOriginMedia(data.anchor_image);
+  const playback = useObservationClock(observation);
+  const [horizon, setHorizon] = useState(0);
+  const presentation = useRef(null);
+  const [expanded, setExpanded] = useState(false);
 
-export default function SceneReplay({ scene, data, approvals }) {
-  const [time,setTime] = useState(0);
-  const [selected,setSelected] = useState(0);
-  const [comparison,setComparison] = useState(null);
-  const [focus,setFocus] = useState(null);
-  const video = useRef(null);
-  const models = list(data.vlm_results).filter(row=>row.actual_run_verified===true &&
-    typeof row.model_display_name==='string' && typeof row.engine_id==='string');
-  const row = models[selected];
-  const choices = models.map((model,index)=>({value:String(index),label:model.model_display_name}));
-  const snap = {...data.tracks,...data.b05_m08,anchor_image_url:data.anchor_image};
-  const best = list(data.ego_paths).filter(item=>item.planning_level!=='B'&&item.planning_level!=='LEVEL_B');
-  const timed = list(data.ego_paths).filter(item=>['B','LEVEL_B'].includes(item.planning_level) &&
-    item.timed_trajectory_verification==='VERIFIED' && Array.isArray(item.target_timestamps));
-  return <div className="replay-content">
-    <div className="media-grid">
-      <div>
-        <VideoPanel scenario={{video_url:data.observation_video}} videos={[]} snap={snap} mediaRef={video}
-          highlightedVehicles={focus?[focus]:[]}/>
-        {data.observation_video&&<FrameControls video={video} fps={scene.fps}/>}
-      </div>
-      <Topview snap={snap} candidates={best} row={row} seconds={time} highlightedVehicles={focus?[focus]:[]}/>
-    </div>
-    <Panel title="주변 차량의 미래 시점">
-      {data.b05_m08 ? <Slider label="미래 시점" min={0} max={5} value={time} step={1} marks={phases}
-        formatValue={value=>value?'+'+value+'초':'현재'} onChange={setTime}/>
-        : <p className="minor">공개 승인된 B05·M08 예측이 없습니다.</p>}
-    </Panel>
-    <GraphPanel data={data} focus={focus} setFocus={setFocus}/>
-    <CandidateTable items={best.map(({target_timestamps,...candidate})=>candidate)}/>
-    {timed.length>0&&<Panel title="검증된 Level B 시간별 경로"><Code title="저장된 시각과 궤적" value={timed}/></Panel>}
-    {models.length>0&&<div className="controls models">
-      <Selector label="모델" value={String(selected)} options={choices}
-        onChange={value=>{if(value!==null)setSelected(Number(value));}}/>
-      {choices.length>1&&<Selector label="비교 모델" value={comparison} options={choices.filter(item=>Number(item.value)!==selected)}
-        onChange={setComparison}/>}
+  useEffect(() => {
+    const update = () => setExpanded(document.fullscreenElement === presentation.current);
+    document.addEventListener('fullscreenchange', update);
+    return () => document.removeEventListener('fullscreenchange', update);
+  }, []);
+
+  const duration = playback.clock.duration;
+  const aligned = observation && playback.clock.frameClock && !playback.unavailable
+    ? verifiedTimeline(data.timeline, data.observation_video, duration) : null;
+  const active = aligned && !playback.seeking ? currentRecord(aligned, playback.frame) : undefined;
+  const analysis = aligned ? active : data;
+  const advice = advisoryRecord(analysis?.vlm_results);
+  const spatial = spatialRecord(analysis?.tracks, analysis?.future_prediction, Boolean(active));
+  const anchorProjection = (data.tracks?.snapshot ?? data.tracks)?.front_projection;
+  const videoProjection = active?.front_projection;
+  const canStep = observation && !playback.unavailable && Number.isFinite(duration) && duration > 0;
+  const fps = scene.fps;
+  const fixedTime = elapsedTime(scene.reference_seconds);
+  const hasFixedAnalysis = anchor || spatial || advice || isRecord(data.observation_tkg) || isRecord(data.prediction_tkg);
+
+  function seek(time) {
+    const media = playback.ref.current;
+    if (!media || !canStep || !Number.isFinite(time)) return;
+    media.pause();
+    media.currentTime = Math.max(0, Math.min(Math.max(0, duration - 1 / fps), time));
+  }
+
+  function toggleFullscreen() {
+    if (expanded) document.exitFullscreen?.().catch(() => {});
+    else presentation.current?.requestFullscreen?.().catch(() => {});
+  }
+
+  return <div ref={presentation} className={'approved-replay' + (presenting ? ' approved-presentation' : '')}>
+    <section className="approved-replay-intro" aria-label="공개 재생">
+      <div><span>{categories.get(scene.category) ?? '승인된 연구 기록'}</span><h2>{publicText(scene.label) ?? '공개 주행 장면'}</h2></div>
+      {presenting && document.fullscreenEnabled && <button type="button" onClick={toggleFullscreen} aria-pressed={expanded}>
+        {expanded ? '전체 화면 나가기' : '전체 화면'}
+      </button>}
+    </section>
+    {observation && <>
+      <VideoPanel key={observation} src={observation} path={data.observation_video} kind="video" mediaRef={playback.ref}
+        unavailable={playback.unavailable} size={playback.clock} projection={videoProjection} advisory={advice} />
+      {canStep && <Transport fps={fps} time={playback.position} duration={duration} seek={seek}
+        step={direction => seek((playback.ref.current?.currentTime ?? playback.position) + direction / fps)} />}
+    </>}
+    {demonstration && demonstration !== observation && <VideoPanel key={demonstration} src={demonstration}
+      path={data.demonstration_video} kind="demonstration" />}
+    {anchor && !aligned && <AnchorPanel key={anchor} src={anchor} path={data.anchor_image}
+      projection={anchorProjection} advisory={advice} />}
+
+    {aligned ? <div className="approved-alignment">
+      <strong>영상과 분석 기록 연동</strong>
+      <span>{Number.isFinite(playback.frame) && !playback.seeking ? '영상 시각 ' + elapsedTime(playback.frame) : '영상 시각 확인 중'}</span>
+    </div> : hasFixedAnalysis && <div className="approved-alignment">
+      <strong>기준 시각{Number.isFinite(scene.reference_seconds) ? ' · ' + fixedTime : ''}</strong>
+      <span>고정된 분석 장면입니다. 영상의 재생 위치와 함께 갱신되지 않습니다.</span>
     </div>}
-    <div className={'model-grid'+(comparison!=null&&Number(comparison)!==selected?' compare':'')}>
-      <ModelPanel row={row}/>
-      {comparison!=null&&Number(comparison)!==selected&&<ModelPanel row={models[Number(comparison)]}/>}
-    </div>
-    <details className="credits"><summary>공개 자료 출처</summary><ul>
-      {scene.assets.map(item=>{
-        const entry=approvals.get(item.path);
-        return <li key={item.path}>{entry.attribution} · {entry.license}</li>;
-      })}
-    </ul></details>
+
+    {aligned && !active ? <ReplayPanel title="이 재생 위치의 분석">
+      <p className="approved-empty">{playback.seeking || !Number.isFinite(playback.frame)
+        ? '표시 중인 영상 시각을 확인하고 있습니다.' : '이 재생 위치에는 승인된 분석 기록이 없습니다.'}</p>
+    </ReplayPanel> : (aligned || hasFixedAnalysis) && <>
+      {spatial?.prediction && <label className="approved-horizon"><span>그래프의 미래 시점</span>
+        <select value={horizon} onChange={event => setHorizon(Number(event.target.value))}>
+          {[0, 1, 2, 3, 4, 5].map(seconds => <option key={seconds} value={seconds}>{seconds ? '+' + seconds + '초' : '현재'}</option>)}
+        </select>
+      </label>}
+      <div className="approved-analysis">
+        <Topview spatial={spatial} observationGraph={analysis?.observation_tkg} predictionGraph={analysis?.prediction_tkg}
+          advisory={advice} synchronized={Boolean(active)} horizon={horizon} />
+        <Decision advisory={advice} />
+      </div>
+    </>}
+    <ApprovedCredits scene={scene} approvals={approvals} />
   </div>;
 }

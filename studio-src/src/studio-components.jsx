@@ -1,245 +1,256 @@
-import React, { useRef, useState } from 'react';
-import { Badge } from '@astryxdesign/core/Badge';
-import { Table } from '@astryxdesign/core/Table';
-import { display, read, sameOriginMedia, clock, ms } from './replay-adapter.js';
+import React, { useState } from 'react';
+import { elapsedTime, list, point, publicText, vehicleKey, vehicleLabel } from './replay-adapter.js';
 
-const colors=['#4bcbe5','#ffa592','#b8afed','#e3ca64','#88d7a6','#f2abda','#72a9fa'];
-const point=value=>Array.isArray(value)&&value.length===2&&value.every(Number.isFinite);
-const color=(vehicles, id)=>colors[Math.max(0,vehicles.findIndex(v=>String(v.vehicle_id)===String(id)))%colors.length];
-
-export function Status({ value }) {
-  const state=display(value);
-  const variant=/FAILED|INVALID|ERROR|STALE/.test(state)?'error':
-    /UNKNOWN|BLOCKED|REQUIRED|ABSTENTION|WITHHELD|CANCEL|NOT_AVAILABLE|FALLBACK/.test(state)?'warning':
-    /COMPLETED|AVAILABLE|VERIFIED|GEOMETRIC_RESEARCH_PLAN|READY|OK/.test(state)?'success':
-    /QUEUED|RUNNING|STAGE/.test(state)?'info':'neutral';
-  return <Badge label={state} variant={variant}/>;
-}
-
-export function Panel({ title, extra, className='', children }) {
-  return <section className={'panel '+className}>
-    <div className="panel-title"><h2>{title}</h2>{extra}</div>{children}
+export function ReplayPanel({ title, detail, className, children }) {
+  return <section className={'approved-panel ' + (className ?? '')}>
+    <header className="approved-panel-heading"><h2>{title}</h2>{detail && <span>{detail}</span>}</header>
+    {children}
   </section>;
 }
 
-export function DataTable({ data, columns, empty='표시할 기록이 없습니다.' }) {
-  if (!data.length) return <p className="empty">{empty}</p>;
-  return <div className="table-scroll"><Table data={data}
-    idKey={row=>row.key} columns={columns} density="compact" verticalAlign="top" textOverflow="wrap"
-  /></div>;
-}
-export const col=(key,header,renderCell)=>({key,header,renderCell});
-
-export function Code({ title, value }) {
-  if (value===null||value===undefined) return null;
-  return <details className="disclosure"><summary>{title}</summary>
-    <pre>{typeof value==='string'?value:JSON.stringify(value,null,2)}</pre>
-  </details>;
-}
-
-function mediaFor(scene, videos, future, futureUrl) {
-  if (future) return sameOriginMedia(futureUrl);
-  return sameOriginMedia(scene?.video_url??videos.find(video=>video.id===scene?.video_id)?.url);
-}
-
-export function VideoPanel({ scenario, videos, snap, future=false, futureUrl, frameIndex=0, mediaRef, highlightedVehicles=[] }) {
-  const src=mediaFor(scenario,videos,future,futureUrl);
-  const videoRef=useRef(null);
-  const [loaded,setLoaded]=useState(null);
-  const [showBoxes,setShowBoxes]=useState(true);
-  const frame=snap?.snapshot??snap;
-  const image=sameOriginMedia(read(snap,'anchor_image_url','anchor_rgb_url')||
-    read(frame,'anchor_image_url','anchor_rgb_url')||read(scenario,'anchor_image_url','anchor_rgb_url'));
-  const vehicles=frame?.tracked_vehicles??[];
-  const highlighted=new Set(highlightedVehicles.map(String));
-  const shape=loaded?.key===image?loaded:null;
-  const hasClock=frame && frameIndex!==undefined;
-  return <Panel title={future?'사후 실제 영상':'전방 관측 영상'} extra={<span className="minor">{future?'평가 전용':'과거 2초'}</span>}>
-    {src
-      ? <video key={src} ref={mediaRef??videoRef} className="video" src={src} controls preload="metadata"
-               aria-label={future?'실제 미래 5초 영상':'기준 시각까지의 전방 관측 영상'}/>
-      : <div className="media-empty">{future?'이 장면의 사후 영상이 연결되지 않았습니다.':'이 장면의 전방 MP4가 연결되지 않았습니다.'}</div>}
-    {future?<p className="minor">사후 평가 전용이며 모델 입력에는 사용되지 않습니다.</p>:image&&<>
-      <div className="figure-title"><h3>기준 프레임 · F{frame?.frame_id??scenario?.frame}</h3>
-        <label className="check"><input type="checkbox" checked={showBoxes} onChange={e=>setShowBoxes(e.target.checked)}/> 차량 ID</label>
-      </div>
-      <figure className="rgb-overlay">
-        <img src={image} alt="실제 기준 RGB 프레임" onLoad={e=>setLoaded({key:image,w:e.target.naturalWidth,h:e.target.naturalHeight})}/>
-        {shape&&showBoxes&&<svg viewBox={'0 0 '+shape.w+' '+shape.h} aria-label="검증된 관측 차량 경계 상자와 ID">
-          {vehicles.map((vehicle,i)=>{
-            const box=vehicle.anchor_bbox_xyxy_px;
-            if (!Array.isArray(box)||box.length!==4||!box.every(Number.isFinite)) return null;
-            const [x,y,r,b]=box;
-            if (r<=x||b<=y) return null;
-            const stroke=colors[i%colors.length];
-            return <g key={vehicle.vehicle_id} opacity={highlighted.size&&!highlighted.has(String(vehicle.vehicle_id)) ? .24 : 1}>
-              <rect x={x} y={y} width={r-x} height={b-y} fill="none" stroke={stroke} strokeWidth={3}/>
-              <text x={x+4} y={Math.max(22,y-7)} fill={stroke} className="bbox-label">#{vehicle.vehicle_id}</text>
-            </g>;
-          })}
-        </svg>}
-      </figure>
-    </>}
-    {!future&&hasClock&&<p className="minor">관측 기준 {clock(frame)} · 카메라 투영 {display(frame?.calibration_status)}</p>}
-  </Panel>;
-}
-
-function segments(values) {
-  const result=[[]];
-  for (const value of values) {
-    if (point(value)) result.at(-1).push(value);
-    else if (result.at(-1).length) result.push([]);
-  }
-  return result.filter(segment=>segment.length>1);
-}
-
-export function Topview({ snap, candidates=[], row, seconds, highlightedVehicles=[] }) {
-  const hasAxes=Array.isArray(snap?.coordinate_axes)&&snap.coordinate_axes.join(',')==='forward,left';
-  const lanes=snap?.road_context?.lane_geometry;
-  const time=snap?.observation_timestamp;
-  const targetIndex=seconds&&typeof time==='number'?
-    (snap.prediction_target_timestamps??[]).reduce((best,stamp,i)=>{
-      if (typeof stamp!=='number') return best;
-      const delta=Math.abs(stamp-time-seconds*(snap.timestamp_unit==='us'?1e6:1));
-      return delta<best.delta?{i,delta}:best;
-    },{i:-1,delta:Infinity}):null;
-  const futureIndex=targetIndex&&targetIndex.delta<=(snap.timestamp_unit==='us'?100000:.1)?targetIndex.i:-1;
-  const vehicles=snap?.tracked_vehicles??[];
-  const highlighted=new Set(highlightedVehicles.map(String));
-  const observed=(snap?.observed_trajectories??[]).map(row=>({
-    id:row.vehicle_id,color:color(vehicles,row.vehicle_id),points:(row.samples??[]).map(sample=>sample?.xy),kind:'observed',
-  }));
-  const prediction=(snap?.predicted_trajectories??[]).map(row=>({
-    id:row.vehicle_id,color:color(vehicles,row.vehicle_id),
-    points:(row.points??[]).map((value,i)=>row.valid?.[i]===true?value:null),kind:'prediction',dash:'6 5',
-  }));
-  const boundaries=lanes?.status==='VERIFIED'&&lanes?.coordinate_system===snap?.coordinate_system&&
-    lanes?.coordinate_unit===snap?.coordinate_unit&&lanes?.axes?.join(',')==='forward,left'?
-    [lanes.left_boundary,lanes.right_boundary].map((points,id)=>({id,points,color:'#788797',dash:'3 5',kind:'lane'})):[];
-  const geoPaths=candidates.filter(item=>
-    item.coordinate_system===snap?.coordinate_system&&item.coordinate_unit===snap?.coordinate_unit&&
-    item.geometric_validity==='TRAJECTORY_GEOMETRICALLY_VALID'&&Array.isArray(item.waypoints)
-  ).map(item=>{
-    const id=item.candidate_id, final=id===row?.final_published_candidate, raw=id===row?.raw_model_selected_candidate;
-    return {id,points:item.waypoints,kind:'ego',color:final?'#9df2c7':raw?'#f1d29d':'#759da6',
-      dash:final?undefined:raw?'8 4 2 4':'4 5',final};
+function FrontProjection({ projection, mediaPath, mediaKind, size, advisory }) {
+  if (projection?.status !== 'VERIFIED' || projection[mediaKind] !== mediaPath ||
+      !size || projection.image_size?.[0] !== size.width || projection.image_size?.[1] !== size.height) return null;
+  const { width, height } = size;
+  const aligned = value => point(value) && value[0] >= 0 && value[0] <= width && value[1] >= 0 && value[1] <= height;
+  const line = values => values.map(value => value.join(',')).join(' ');
+  const ribbons = list(projection.vehicle_paths).filter(item => list(item?.points).length >= 2 && item.points.every(aligned));
+  const boxes = list(projection.vehicle_boxes).filter(item => {
+    const box = item?.bbox_xyxy_px;
+    return vehicleKey(item?.vehicle_id) && Array.isArray(box) && box.length === 4 &&
+      aligned(box.slice(0, 2)) && aligned(box.slice(2)) && box[0] < box[2] && box[1] < box[3];
   });
-  const tracks=[...boundaries,...observed,...prediction,...geoPaths];
-  const extent=tracks.flatMap(track=>(track.points??[]).filter(point));
-  const geometryLabel=boundaries.length?'검증된 차로 기하':'차로 기하 확인 대기';
-  const empty=!hasAxes||!extent.length;
-  const fontLabel=snap?.coordinate_unit??'—';
-  const maneuvers=snap?.predicted_maneuvers??[];
-  const predAlias=({cv:'등속 대조',b05:'B05',dtgca:'DTGCA B05 + M08'})[snap?.model_provenance?.prediction_condition];
-  return <Panel title="교통 탑뷰" extra={<span className="minor">{fontLabel}</span>}>
-    {empty?<div className="media-empty">검증된 전방·좌측 좌표를 기다리는 중입니다.</div>:(()=>{
-      const minX=Math.min(-3,...extent.map(([,l])=>-l))-1,maxX=Math.max(3,...extent.map(([,l])=>-l))+1;
-      const minY=Math.min(0,...extent.map(([f])=>f))-1,maxY=Math.max(8,...extent.map(([f])=>f))+1;
-      const scale=Math.min(500/Math.max(maxX-minX,1),275/Math.max(maxY-minY,1));
-      const map=([a,b])=>[282+(-b-(maxX+minX)/2)*scale,31+(maxY-a)*scale];
-      const origin=map([0,0]);
-      const step=Math.max(5,Math.ceil((maxY-minY)/40)*5);
-      const ticks=Array.from({length:Math.max(0,Math.floor(maxY/step)-Math.ceil(minY/step)+1)},
-        (_,i)=>(i+Math.ceil(minY/step))*step);
-      return <svg className="topview" viewBox="0 0 560 330" role="img" aria-label="검증된 차량 궤적과 Ego 경로 탑뷰">
-        {ticks.map(tick=>{
-          const y=map([tick,0])[1];
-          return <g key={tick}><line x1={30} y1={y} x2={535} y2={y} className="gridline"/>
-            <text x={15} y={y-3}>{tick}</text></g>;
-        })}
-        <line x1={origin[0]} x2={origin[0]} y1={24} y2={309} className="gridline" strokeDasharray="3 7"/>
-        {tracks.map(track=>{
-          const {kind,id,points}=track;
-          const mark=kind==='observed'&&seconds===0?points.at(-1):kind==='prediction'&&futureIndex>=0?points[futureIndex]:null;
-          const xy=point(mark)?map(mark):null;
-          return <g key={kind+id} opacity={highlighted.size&&(kind==='observed'||kind==='prediction')&&!highlighted.has(String(id)) ? .22 : 1}>
-            {segments(points??[]).map((segment,i)=><polyline key={i} points={segment.map(p=>map(p).join(',')).join(' ')}
-              fill="none" stroke={track.color} strokeWidth={track.final?3.8:kind==='ego'?2.8:1.7}
-              strokeDasharray={track.dash} vectorEffect="non-scaling-stroke"><title>{kind==='ego'?id:'#'+id}</title></polyline>)}
-            {xy&&<><circle cx={xy[0]} cy={xy[1]} r="4.4" fill={track.color}/>
-              <text x={xy[0]+7} y={xy[1]-5} className="vehicle-label">#{id}</text></>}
-          </g>;
-        })}
-        <circle cx={origin[0]} cy={origin[1]} r="4" fill="#eff6f4"/>
-        <text x={origin[0]+8} y={origin[1]+10}>Ego</text>
-        <text x="14" y="21">전방 ↑ / 좌측 ←</text>
-      </svg>;
-    })()}
-    <div className="legend"><span className="solid">관측</span><span className="dashed">{predAlias??'예측'}</span>
-      <span className="ego-legend">최종 경로</span><span className="raw-legend">VLM 원안</span></div>
-    <p className="minor">{geometryLabel} · Level A 경로에는 시간값이 없습니다.</p>
-    {seconds>0&&futureIndex<0&&<p className="minor">선택한 시점의 검증된 주변 차량 좌표가 없습니다.</p>}
-    {maneuvers.length>0&&<div className="maneuvers" aria-label="M08 기동 예측">
-      {maneuvers.map(item=><span key={item.vehicle_id}>#{item.vehicle_id} {display(item.maneuver)}</span>)}
-    </div>}
-  </Panel>;
-}
-
-const languageFields={
-  current_situation:'현재 교통상황',future_situation:'미래 교통상황',influential_vehicles:'주요 차량',
-  ego_impact:'Ego에 미치는 영향',selected_ego_trajectory:'Ego 결정',
-  longitudinal_strategy:'종방향 전략',lateral_strategy:'횡방향 전략',
-  why_this_trajectory:'선택 근거',why_not_alternatives:'대안 검토',
-  decision_rationale:'선택 근거',alternative_evaluation:'대안 검토',rationale:'선택 근거',
-  observation_evidence_ids:'관측 근거',prediction_evidence_ids:'예측 근거',
-  uncertainty:'불확실성',missing_information:'결측 정보',
-};
-
-function original(row, kind) {
-  const preserved = row?.['raw_model_'+kind];
-  const generation = row?.['raw_'+kind];
-  if (typeof preserved==='string') return preserved;
-  return typeof generation==='string'?generation:generation?.raw_generated_answer;
-}
-
-export function Decision({ row, showEvidence, state }) {
-  const final=read(row,'final_published_candidate','published_candidate');
-  const publication=read(row,'final_publication_status','publication_status');
-  const support=read(row,'explanation_content','parsed_explanation','explanation');
-  const actualEngine=read(row,'engine_id','engine');
-  const hash=row?.model_hash;
-  const available=Boolean(final && publication==='GEOMETRIC_RESEARCH_PLAN' && state!=='STALE');
-  const topStatus=state==='STALE'?'STALE':available?publication:publication??'판단 대기';
-  const values=typeof support==='object' && support!==null
-    ? Object.entries(support).filter(([key])=>languageFields[key]) : [];
-  return <Panel className="decision" title="Ego 결정과 언어 근거" extra={<Status value={topStatus}/>}>
-    <div className={'publish '+(available?'publish-supported':'publish-held')}>
-      <span className="minor">최종 발행</span>
-      <strong>{available?final:row||state==='STALE'?'발행 보류':'실행 대기'}</strong>
-      {row&&<span>{display(row.publication_source)}{row.fallback_applied?' · 규칙 Fallback':''}</span>}
-    </div>
-    {row&&<>
-      <dl className="facts">
-        <div><dt>실제 실행 엔진</dt><dd><code>{display(actualEngine)}</code></dd></div>
-        {hash&&<div><dt>모델 지문</dt><dd><code title={hash}>{hash.slice(0,12)}</code></dd></div>}
-        <div><dt>결정 검증</dt><dd><Status value={row.decision_validation}/></dd></div>
-        <div><dt>설명 검증</dt><dd><Status value={row.explanation_validation}/></dd></div>
-        <div><dt>설명 출처</dt><dd>{display(row.explanation_source)}</dd></div>
-        <div><dt>처리 시간</dt><dd>{ms(row.latency_ms)}</dd></div>
-      </dl>
-      {values.map(([key,value])=><div key={key} className="explanation"><h3>{languageFields[key]}</h3>
-        <p>{display(value)}</p></div>)}
-      {!values.length&&typeof support==='string'&&<p className="explanation">{support}</p>}
-      <details className="disclosure"><summary>VLM 원안·규칙 선택</summary>
-        <dl className="facts">
-          <div><dt>VLM 원안</dt><dd>{display(read(row,'raw_model_selected_candidate','raw_selected_candidate'))}</dd></div>
-          <div><dt>규칙 선택</dt><dd>{display(row.rule_selected_candidate)}</dd></div>
-        </dl>
-      </details>
-      <Code title="생성 결정 원문" value={original(row,'decision')}/>
-      <Code title="생성 설명 원문" value={original(row,'explanation')}/>
-      {showEvidence}
+  const guide = projection.ego_guidance;
+  const showGuide = advisory?.direction && guide?.direction === advisory.direction &&
+    list(guide.corridor).length >= 3 && guide.corridor.every(aligned);
+  if (!ribbons.length && !boxes.length && !showGuide) return null;
+  return <svg className="approved-front-projection" viewBox={'0 0 ' + width + ' ' + height}
+    role="img" aria-label="투영을 확인한 차량 예측과 조건부 주행 안내">
+    {ribbons.map((item, index) => <polyline key={index} className="approved-future" points={line(item.points)} />)}
+    {boxes.map((item, index) => {
+      const [x, y, right, bottom] = item.bbox_xyxy_px;
+      const id = vehicleKey(item.vehicle_id);
+      return <g key={index} className={advisory?.vehicle === id ? 'approved-advised' : 'approved-observed'}>
+        <rect x={x} y={y} width={right - x} height={bottom - y} />
+        <text x={x + 4} y={Math.max(y - 5, 18)}>{vehicleLabel(id)}</text>
+      </g>;
+    })}
+    {showGuide && <>
+      <polygon className="approved-guide" points={line(guide.corridor)} />
+      {list(guide.chevrons).filter(row => list(row).length >= 3 && row.every(aligned)).map((row, index) =>
+        <polyline key={index} className="approved-guide-arrow" points={line(row)} />)}
     </>}
-  </Panel>;
+  </svg>;
 }
 
-export function CandidateTable({ items=[] }) {
-  return <Panel title="공통 Ego 경로 후보" extra={<span className="minor">{items.length}개</span>}>
-    <DataTable data={items.map(item=>({...item,key:item.candidate_id}))} columns={[
-      col('candidate_id','ID'), col('candidate_type','후보 종류'),col('planning_level','수준'),
-      col('candidate_status','검증',row=><Status value={row.candidate_status}/>),
-      col('waypoints','기하 좌표',row=>row.waypoints?.length||'—'),
-      col('target_timestamps','시간 정보',row=>row.target_timestamps?.length||'—'),
-    ]}/>
-  </Panel>;
+export function VideoPanel({ src, path, kind, mediaRef, unavailable, size, projection, advisory }) {
+  const [failed, setFailed] = useState(false);
+  const title = kind === 'video' ? '전방 관측 영상' : '연구 소개 영상';
+  return <ReplayPanel title={title} detail="승인된 연구 기록">
+    {failed || unavailable ? <p className="approved-empty">영상을 불러올 수 없습니다.</p> :
+      <div className="approved-front-media">
+        <video ref={mediaRef} src={src} controls playsInline preload="metadata" aria-label={title}
+          onError={() => setFailed(true)} />
+        <FrontProjection projection={projection} mediaPath={path} mediaKind={kind} size={size} advisory={advisory} />
+      </div>}
+  </ReplayPanel>;
+}
+
+export function AnchorPanel({ src, path, projection, advisory }) {
+  const [size, setSize] = useState(null);
+  const [failed, setFailed] = useState(false);
+  return <ReplayPanel title="기준 시각의 전방 장면">
+    {failed ? <p className="approved-empty">장면을 불러올 수 없습니다.</p> :
+      <div className="approved-front-media">
+        <img src={src} alt="실제 분석 기준의 전방 관측 장면"
+          onLoad={({ currentTarget }) => setSize({ width: currentTarget.naturalWidth, height: currentTarget.naturalHeight })}
+          onError={() => setFailed(true)} />
+        <FrontProjection projection={projection} mediaPath={path} mediaKind="image" size={size} advisory={advisory} />
+      </div>}
+  </ReplayPanel>;
+}
+
+const relationLabels = new Map([
+  ['APPROACHING', '거리 감소'], ['DEPARTING', '거리 증가'], ['STABLE', '거리 유지'],
+  ['AHEAD', '전방'], ['BEHIND', '후방'], ['LEFT_OF', '좌측'], ['RIGHT_OF', '우측'],
+  ['SAME_LANE', '같은 차로'], ['ADJACENT_LANE', '인접 차로'],
+]);
+const maneuverLabels = new Map([
+  ['LLC', '좌측 차로 변경'], ['RLC', '우측 차로 변경'], ['LK', '차로 유지'],
+  ['LEFT_LANE_CHANGE', '좌측 차로 변경'], ['RIGHT_LANE_CHANGE', '우측 차로 변경'], ['KEEP_LANE', '차로 유지'],
+]);
+const timestampUnits = { us: 1_000_000, ms: 1_000, s: 1 };
+
+function displayRelations(graph, cited) {
+  return list(graph?.relations).map(item => {
+    const ids = list(item?.vehicle_ids).map(vehicleKey);
+    const label = relationLabels.get(item?.relation ?? item?.relation_type) ?? publicText(item?.public_label);
+    if (ids.length !== 2 || !ids.every(Boolean) || ids[0] === ids[1] || !label) return null;
+    return { ids, label, cited: cited.includes(item.evidence_id) };
+  }).filter(Boolean);
+}
+
+function splitPoints(values) {
+  const segments = [[]];
+  for (const value of values) {
+    if (point(value)) segments.at(-1).push(value);
+    else if (segments.at(-1).length) segments.push([]);
+  }
+  return segments.filter(segment => segment.length > 1);
+}
+
+function trajectoryRows(values, predicted) {
+  return list(values).map(row => ({
+    id: vehicleKey(row?.vehicle_id),
+    points: predicted ? list(row?.points).map((value, index) => row.valid?.[index] === true ? value : null) :
+      list(row?.samples).map(value => value?.xy),
+  })).filter(row => row.id && row.points.some(point));
+}
+
+function sameCoordinateFrame(observation, graph, synchronized) {
+  if (!observation || !graph) return false;
+  if (graph.coordinate_system && graph.coordinate_system !== observation.coordinate_system) return false;
+  const stamp = graph.observation_timestamp;
+  return Number.isFinite(stamp) ? stamp === observation.observation_timestamp &&
+    graph.timestamp_unit === observation.timestamp_unit : synchronized;
+}
+
+export function Topview({ spatial, observationGraph, predictionGraph, advisory, synchronized, horizon }) {
+  const { observation, prediction } = spatial ?? {};
+  const evidence = advisory?.evidence ?? [];
+  const relations = displayRelations(observationGraph, evidence);
+  const future = displayRelations(predictionGraph, evidence);
+  const observed = trajectoryRows(observation?.observed_trajectories, false);
+  const predicted = trajectoryRows(prediction?.predicted_trajectories, true);
+  const coordinates = new Map(observed.filter(row => point(row.points.at(-1))).map(row => [row.id, row.points.at(-1)]));
+  for (const vehicle of list(observation?.tracked_vehicles)) {
+    const id = vehicleKey(vehicle?.vehicle_id);
+    if (id && point(vehicle.anchor_xy)) coordinates.set(id, vehicle.anchor_xy);
+  }
+  if (point(observation?.ego_xy)) coordinates.set('ego', observation.ego_xy);
+  const lanes = observation?.road_context?.lane_geometry;
+  const boundaries = lanes?.status === 'VERIFIED' && lanes.coordinate_system === observation.coordinate_system &&
+    lanes.coordinate_unit === 'model-m' && list(lanes.axes).join(',') === 'forward,left' ?
+    [list(lanes.left_boundary), list(lanes.right_boundary)] : [];
+  const points = [...observed.flatMap(row => row.points), ...predicted.flatMap(row => row.points),
+    ...coordinates.values(), ...boundaries.flat()].filter(point);
+  const edges = sameCoordinateFrame(observation, observationGraph, synchronized) ? relations.filter(row =>
+    coordinates.has(row.ids[0]) && coordinates.has(row.ids[1]) && (row.cited || row.ids.includes('ego'))) : [];
+  const unit = timestampUnits[prediction?.timestamp_unit];
+  const futureIndex = prediction && horizon > 0 && Number.isFinite(unit) ? list(prediction.prediction_target_timestamps)
+    .findIndex(stamp => Number.isFinite(stamp) &&
+      Math.abs(stamp - prediction.observation_timestamp - horizon * unit) <= 0.025 * unit) : -1;
+  const maneuvers = list(prediction?.predicted_maneuvers).map(item => ({
+    id: vehicleKey(item?.vehicle_id), label: maneuverLabels.get(item?.maneuver),
+  })).filter(item => item.id && item.label);
+  return <ReplayPanel title="시공간 교통 그래프" detail={points.length > 0 ? '전방·좌측 · model-m' : undefined}>
+    {points.length ? <TrafficPlot {...{ points, coordinates, edges, observed, predicted, boundaries, advisory, futureIndex }} /> :
+      <p className="approved-empty">이 장면에는 비교 가능한 공개 좌표가 없습니다.</p>}
+    {horizon > 0 && points.length > 0 && futureIndex < 0 &&
+      <p className="approved-note">+{horizon}초의 공개 예측 좌표가 없습니다.</p>}
+    {maneuvers.length > 0 && <ul className="approved-chips" aria-label="예상 기동">{maneuvers.map(({ id, label }, index) =>
+      <li key={index}>{vehicleLabel(id)} · {label}</li>)}</ul>}
+    {(relations.length > 0 || future.length > 0) && <div className="approved-relations">
+      <RelationList title="관측 관계" rows={relations} />
+      <RelationList title="예측 관계" rows={future} />
+    </div>}
+  </ReplayPanel>;
+}
+
+function RelationList({ title, rows }) {
+  return rows.length > 0 && <section className="approved-relation-group"><h3>{title}</h3>
+    <ul>{rows.map(({ ids, label, cited }, index) => <li key={index}>
+      <span>{ids.map(vehicleLabel).join(' ↔ ')} · {label}</span>
+      {cited && <strong>판단에 사용된 근거</strong>}
+    </li>)}</ul>
+  </section>;
+}
+
+function TrafficPlot({ points, coordinates, edges, observed, predicted, boundaries, advisory, futureIndex }) {
+  const width = 560, height = 355, pad = 35;
+  const f = points.map(([forward]) => forward);
+  const l = points.map(([, left]) => left);
+  const [minF, maxF] = [f.reduce((a, b) => Math.min(a, b), 0), f.reduce((a, b) => Math.max(a, b), 8)];
+  const [minL, maxL] = [l.reduce((a, b) => Math.min(a, b), -3), l.reduce((a, b) => Math.max(a, b), 3)];
+  const scale = Math.min((width - 2 * pad) / (maxL - minL), (height - 2 * pad) / (maxF - minF));
+  const map = ([forward, left]) => [width / 2 - (left - (maxL + minL) / 2) * scale,
+    height / 2 - (forward - (maxF + minF) / 2) * scale];
+  const step = Math.max(5, Math.ceil((maxF - minF) / 35) * 5);
+  const tickStart = Math.ceil(minF / step);
+  const ticks = Array.from({ length: Math.max(0, Math.floor(maxF / step) - tickStart + 1) },
+    (_, index) => (tickStart + index) * step);
+  const tracks = [...boundaries.map((points, id) => ({ id, points, type: 'lane' })),
+    ...observed.map(item => ({ ...item, type: 'observed' })), ...predicted.map(item => ({ ...item, type: 'future' }))];
+  return <>
+    <svg className="approved-topview" viewBox={'0 0 ' + width + ' ' + height} role="img" aria-label="관측 차량과 예측 궤적 탑뷰">
+      <text x={pad} y="21">전방 ↑ · 좌측 ←</text>
+      {ticks.map(tick => {
+        const y = map([tick, 0])[1];
+        return <g key={tick}><line className="approved-grid" x1={pad} y1={y} x2={width - pad} y2={y} />
+          <text x="8" y={y - 3}>{tick}</text></g>;
+      })}
+      {tracks.map(({ id, points, type }, index) => <g className={'approved-' + type} key={index}>
+        {splitPoints(points).map((part, i) => <polyline key={i} points={part.map(value => map(value).join(',')).join(' ')} />)}
+        {type === 'future' && futureIndex >= 0 && point(points[futureIndex]) && (() => {
+          const [x, y] = map(points[futureIndex]);
+          return <circle cx={x} cy={y} r="4"><title>{vehicleLabel(id)}</title></circle>;
+        })()}
+      </g>)}
+      {edges.map(({ ids, cited, label }, index) => {
+        const [[x1, y1], [x2, y2]] = ids.map(id => map(coordinates.get(id)));
+        return <line className={cited ? 'approved-cited' : 'approved-edge'} key={index} {...{ x1, y1, x2, y2 }}>
+          <title>{ids.map(vehicleLabel).join(' ↔ ')} · {label}</title>
+        </line>;
+      })}
+      {[...coordinates].map(([id, value]) => {
+        const [x, y] = map(value);
+        return <g key={id} className={advisory?.vehicle === id ? 'approved-advised' : id === 'ego' ? 'approved-ego' : 'approved-observed'}>
+          <circle cx={x} cy={y} r={id === 'ego' ? 5 : 4} /><text x={x + 8} y={y - 6}>{vehicleLabel(id)}</text>
+        </g>;
+      })}
+    </svg>
+    <div className="approved-legend" aria-label="범례"><span className="approved-observed">관측 궤적</span>
+      {predicted.length > 0 && <span className="approved-future">예측 궤적</span>}
+      {edges.some(edge => !edge.cited) && <span className="approved-edge">관측 관계</span>}
+      {edges.some(edge => edge.cited) && <span className="approved-cited">판단에 사용된 관계</span>}
+    </div>
+  </>;
+}
+
+export function Decision({ advisory }) {
+  if (!advisory) return <ReplayPanel title="자차 판단">
+    <p className="approved-empty">이 장면에는 공개된 실제 판단 기록이 없습니다.</p>
+  </ReplayPanel>;
+  const conditional = advisory.state === 'conditional';
+  return <ReplayPanel title="자차 판단" detail={conditional ? '조건부 대응' : '판단 보류'}>
+    <dl className="approved-actions">
+      <div><dt>횡방향</dt><dd>{advisory.lateral ?? '판단 보류'}</dd></div>
+      <div><dt>종방향</dt><dd>{advisory.longitudinal ?? '판단 보류'}</dd></div>
+      {advisory.vehicle && advisory.vehicle !== 'ego' &&
+        <div><dt>주의 대상</dt><dd>{vehicleLabel(advisory.vehicle)}</dd></div>}
+    </dl>
+    {advisory.heldReason && !conditional && <p className="approved-note">{advisory.heldReason}</p>}
+    {advisory.future && <section className="approved-evidence"><h3>미래 교통상황</h3><p>{advisory.future}</p></section>}
+    {advisory.explanation && <section className="approved-evidence"><h3>판단 설명</h3><p>{advisory.explanation}</p></section>}
+    {advisory.conditions.length > 0 && <section className="approved-evidence"><h3>판단 조건</h3>
+      <ul>{advisory.conditions.map((value, index) => <li key={index}>{value}</li>)}</ul>
+    </section>}
+    {advisory.verifiedEvidence.length > 0 && <section className="approved-evidence"><h3>검증된 근거</h3>
+      <ul>{advisory.verifiedEvidence.map((value, index) => <li key={index}>{value}</li>)}</ul>
+    </section>}
+    <p className="approved-note">연구용 판단을 기록한 결과입니다.</p>
+  </ReplayPanel>;
+}
+
+export function Transport({ fps, time, duration, seek, step }) {
+  const lastTime = Math.max(0, duration - 1 / fps);
+  return <div className="approved-transport" aria-label="관측 영상 탐색">
+    <button type="button" onClick={() => step(-1)} disabled={time <= 0}>이전 프레임</button>
+    <label><span>재생 위치</span>
+      <input type="range" min="0" max={lastTime} step={1 / fps} value={Math.min(time, lastTime)}
+        onChange={event => seek(Number(event.target.value))} aria-valuetext={elapsedTime(time)} />
+    </label>
+    <button type="button" onClick={() => step(1)} disabled={time >= lastTime}>다음 프레임</button>
+    <output>{elapsedTime(time)} / {elapsedTime(duration)}</output>
+  </div>;
 }
