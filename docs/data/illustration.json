@@ -2,7 +2,7 @@
   "version": 1,
   "id": "original-road-illustration",
   "source": "SELF_PRODUCED_ILLUSTRATION",
-  "label": "고속도로 상호작용 예시",
+  "label": "완만한 곡선에서 차로 유지",
   "fps": 12,
   "duration": 10,
   "actors": [
@@ -68,24 +68,845 @@
   "events": [
     {
       "t": 0,
-      "mode": "CONDITIONAL",
-      "target": "A",
       "title": "조건부 차로 유지",
-      "detail": "시각화 예시에서 차로 경계와 전방 여유가 확인되는 조건을 표시합니다."
+      "detail": "현재 차로 경계에 황색 안내를 정렬합니다. 차량 A를 확인 대상으로 표시합니다.",
+      "target": "A",
+      "lateral": "KEEP_LANE",
+      "longitudinal": "ABSTAIN",
+      "mode": "CONDITIONAL",
+      "conditions": "차로 경계 및 전방 여유가 계속 확인되는 조건"
     },
     {
       "t": 4.1,
-      "mode": "CONDITIONAL",
-      "target": "B",
       "title": "인접 차량 주시",
-      "detail": "차로 경계 인근으로 이동하는 차량 B를 강조합니다. 자차 안내 표시는 조건부입니다."
+      "detail": "차로 경계에 가까워지는 차량 B의 미래 예측이 주의 대상입니다.",
+      "target": "B",
+      "lateral": "KEEP_LANE",
+      "longitudinal": "ABSTAIN",
+      "mode": "CONDITIONAL",
+      "conditions": "현재 차로 경계와 차량 B의 거동을 재확인"
     },
     {
       "t": 7.1,
-      "mode": "ABSTAIN",
-      "target": "B",
       "title": "방향 판단 보류",
-      "detail": "전방 여유를 확인할 정보가 부족한 예시입니다. 자차 방향 안내를 끄고 관측 차로를 표시합니다."
+      "detail": "전방 여유를 확인할 수 없는 상태에서 황색 방향 안내가 사라집니다.",
+      "target": "B",
+      "lateral": "ABSTAIN",
+      "longitudinal": "ABSTAIN",
+      "mode": "ABSTAIN",
+      "conditions": "관측이나 예측 관계를 추가 확인"
     }
+  ],
+  "group": "curve",
+  "action": "keep",
+  "summary": "보라색 예측 경로가 가까워지는 차량을 읽고, 확인 조건에 따라 자차 안내가 사라지는 순서를 살펴봅니다.",
+  "environment": "twilight",
+  "curve": 145,
+  "relations": {
+    "ego": [
+      "A",
+      "B",
+      "C"
+    ],
+    "vehiclePairs": [
+      [
+        "A",
+        "B"
+      ],
+      [
+        "B",
+        "C"
+      ]
+    ]
+  },
+  "alternatives": [
+    {
+      "id": "opening-gap",
+      "label": "전방 간격 증가",
+      "group": "gap",
+      "action": "accelerate",
+      "summary": "같은 차로의 전방 차량이 멀어지며 속도 대응 조건이 추가됩니다.",
+      "environment": "day",
+      "curve": 45,
+      "fps": 12,
+      "duration": 10,
+      "actors": [
+        {
+          "id": "A",
+          "name": "동일 차로 전방",
+          "history": [
+            {
+              "t": 0,
+              "x": 0,
+              "z": 24
+            },
+            {
+              "t": 5,
+              "x": 0,
+              "z": 31
+            },
+            {
+              "t": 14,
+              "x": 0,
+              "z": 54
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "name": "우측 인접",
+          "history": [
+            {
+              "t": 0,
+              "x": 3.5,
+              "z": 41
+            },
+            {
+              "t": 14,
+              "x": 3.5,
+              "z": 47
+            }
+          ]
+        },
+        {
+          "id": "C",
+          "name": "좌측 인접",
+          "history": [
+            {
+              "t": 0,
+              "x": -3.4,
+              "z": 27
+            },
+            {
+              "t": 14,
+              "x": -3.4,
+              "z": 49
+            }
+          ]
+        }
+      ],
+      "relations": {
+        "ego": [
+          "A",
+          "B",
+          "C"
+        ],
+        "vehiclePairs": [
+          [
+            "A",
+            "C"
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0,
+          "title": "조건부 차로 유지",
+          "detail": "동일 차로의 전방 차량 A와 거리를 읽습니다.",
+          "target": "A",
+          "lateral": "KEEP_LANE",
+          "longitudinal": "ABSTAIN",
+          "mode": "CONDITIONAL",
+          "conditions": "전방 차량 거동 확인"
+        },
+        {
+          "t": 3,
+          "title": "가속 고려",
+          "detail": "전방 간격이 늘어나는 상황에서 확인 조건을 종방향에 별도로 보여줍니다.",
+          "target": "A",
+          "lateral": "KEEP_LANE",
+          "longitudinal": "CONSIDER_ACCELERATION",
+          "mode": "CONDITIONAL",
+          "conditions": "제한속도, 실제 자차 속도 및 안전 간격 확인"
+        }
+      ],
+      "tags": [
+        "trajectory",
+        "future-relation",
+        "multi-vehicle"
+      ]
+    },
+    {
+      "id": "closing-gap",
+      "label": "전방 간격 감소",
+      "group": "gap",
+      "action": "decelerate",
+      "summary": "전방 차량 간격이 줄고, 인접 차량이 자차 차로 방향으로 접근합니다.",
+      "environment": "overcast",
+      "curve": 75,
+      "fps": 12,
+      "duration": 10,
+      "actors": [
+        {
+          "id": "A",
+          "name": "동일 차로 전방",
+          "history": [
+            {
+              "t": 0,
+              "x": 0,
+              "z": 54
+            },
+            {
+              "t": 5,
+              "x": 0,
+              "z": 37
+            },
+            {
+              "t": 14,
+              "x": 0,
+              "z": 18
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "name": "우측 인접",
+          "history": [
+            {
+              "t": 0,
+              "x": 3.4,
+              "z": 42
+            },
+            {
+              "t": 4,
+              "x": 3.4,
+              "z": 40
+            },
+            {
+              "t": 8,
+              "x": 0.5,
+              "z": 33
+            },
+            {
+              "t": 14,
+              "x": 0.2,
+              "z": 31
+            }
+          ]
+        },
+        {
+          "id": "C",
+          "name": "좌측 인접",
+          "history": [
+            {
+              "t": 0,
+              "x": -3.4,
+              "z": 49
+            },
+            {
+              "t": 14,
+              "x": -3.4,
+              "z": 59
+            }
+          ]
+        }
+      ],
+      "relations": {
+        "ego": [
+          "A",
+          "B",
+          "C"
+        ],
+        "vehiclePairs": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "A",
+            "C"
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0,
+          "title": "전방 차량 주시",
+          "detail": "차량 A와 자차 사이에 예시 관측 관계가 있습니다.",
+          "target": "A",
+          "lateral": "KEEP_LANE",
+          "longitudinal": "ABSTAIN",
+          "mode": "CONDITIONAL",
+          "conditions": "실제 속도와 간격을 재확인"
+        },
+        {
+          "t": 2.5,
+          "title": "감속 고려",
+          "detail": "앞차 A의 상대 간격 감소와 차량 B의 차로 진입 가능성을 별도로 읽습니다.",
+          "target": "A",
+          "lateral": "KEEP_LANE",
+          "longitudinal": "CONSIDER_DECELERATION",
+          "mode": "CONDITIONAL",
+          "conditions": "자차 속도, 후방 흐름 및 실제 간격 재확인"
+        }
+      ],
+      "tags": [
+        "trajectory",
+        "future-relation",
+        "multi-vehicle"
+      ]
+    },
+    {
+      "id": "left-adjacent-lane",
+      "label": "좌측 변화의 조건",
+      "group": "maneuver",
+      "action": "left",
+      "summary": "전방 차량에 대한 주의 표시를 유지하며, 조건부 황색 리본이 좌측 차로로 이어집니다.",
+      "environment": "day",
+      "curve": 18,
+      "fps": 12,
+      "duration": 10,
+      "actors": [
+        {
+          "id": "A",
+          "name": "동일 차로 전방",
+          "history": [
+            {
+              "t": 0,
+              "x": 0,
+              "z": 42
+            },
+            {
+              "t": 14,
+              "x": 0,
+              "z": 29
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "name": "우측 인접",
+          "history": [
+            {
+              "t": 0,
+              "x": 3.5,
+              "z": 40
+            },
+            {
+              "t": 14,
+              "x": 3.5,
+              "z": 57
+            }
+          ]
+        },
+        {
+          "id": "C",
+          "name": "좌측 인접",
+          "history": [
+            {
+              "t": 0,
+              "x": -3.4,
+              "z": 53
+            },
+            {
+              "t": 14,
+              "x": -3.4,
+              "z": 75
+            }
+          ]
+        }
+      ],
+      "relations": {
+        "ego": [
+          "A",
+          "B",
+          "C"
+        ],
+        "vehiclePairs": [
+          [
+            "A",
+            "C"
+          ],
+          [
+            "A",
+            "B"
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0,
+          "title": "목표 차로 정보 확인",
+          "detail": "전방 차량 A와 인접 차로를 함께 관찰하는 시점입니다.",
+          "target": "A",
+          "lateral": "ABSTAIN",
+          "longitudinal": "ABSTAIN",
+          "mode": "ABSTAIN",
+          "conditions": "목표 차로 앞·뒤 공간 확인"
+        },
+        {
+          "t": 2.6,
+          "title": "좌측 차로 변경 고려",
+          "detail": "황색 리본이 현재 차로에서 왼쪽 경계를 넘어 인접 차로로 이어집니다.",
+          "target": "C",
+          "lateral": "CONSIDER_LEFT_LANE_CHANGE",
+          "longitudinal": "ABSTAIN",
+          "mode": "CONDITIONAL",
+          "conditions": "목표 차로와 후측방 간격이 모두 확인된 경우만 고려"
+        }
+      ],
+      "tags": [
+        "trajectory",
+        "future-relation",
+        "multi-vehicle"
+      ]
+    },
+    {
+      "id": "right-adjacent-lane",
+      "label": "우측 변화의 조건",
+      "group": "maneuver",
+      "action": "right",
+      "summary": "인접 차량 예측과 오른쪽 방향의 조건부 황색 안내를 구분해 표시합니다.",
+      "environment": "twilight",
+      "curve": -75,
+      "fps": 12,
+      "duration": 10,
+      "actors": [
+        {
+          "id": "A",
+          "name": "동일 차로 전방",
+          "history": [
+            {
+              "t": 0,
+              "x": 0,
+              "z": 45
+            },
+            {
+              "t": 14,
+              "x": 0,
+              "z": 31
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "name": "우측 인접",
+          "history": [
+            {
+              "t": 0,
+              "x": 3.5,
+              "z": 61
+            },
+            {
+              "t": 14,
+              "x": 3.5,
+              "z": 79
+            }
+          ]
+        },
+        {
+          "id": "C",
+          "name": "좌측에서 경계 접근",
+          "history": [
+            {
+              "t": 0,
+              "x": -3.4,
+              "z": 35
+            },
+            {
+              "t": 4,
+              "x": -3.4,
+              "z": 40
+            },
+            {
+              "t": 10,
+              "x": -1.2,
+              "z": 53
+            },
+            {
+              "t": 14,
+              "x": -1.2,
+              "z": 66
+            }
+          ]
+        }
+      ],
+      "relations": {
+        "ego": [
+          "A",
+          "B",
+          "C"
+        ],
+        "vehiclePairs": [
+          [
+            "A",
+            "C"
+          ],
+          [
+            "A",
+            "B"
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0,
+          "title": "주변 차량 기동 주시",
+          "detail": "차량 C는 차량 자신의 보라색 예측 경로를 따라 표시됩니다.",
+          "target": "C",
+          "lateral": "ABSTAIN",
+          "longitudinal": "ABSTAIN",
+          "mode": "ABSTAIN",
+          "conditions": "차로 구조와 후측방 확인"
+        },
+        {
+          "t": 2.6,
+          "title": "우측 차로 변경 고려",
+          "detail": "오른쪽 차로의 차량 B와 주행 공간을 확인할 조건을 안내에 연결합니다.",
+          "target": "B",
+          "lateral": "CONSIDER_RIGHT_LANE_CHANGE",
+          "longitudinal": "ABSTAIN",
+          "mode": "CONDITIONAL",
+          "conditions": "우측 앞·뒤 간격과 규칙을 확인한 경우만 고려"
+        }
+      ],
+      "tags": [
+        "trajectory",
+        "future-relation",
+        "multi-vehicle"
+      ]
+    },
+    {
+      "id": "occlusion-and-hold",
+      "label": "가려진 시야에서 대응 보류",
+      "group": "interaction",
+      "action": "abstain",
+      "summary": "교통 관계와 예측은 남고, 충분한 정보가 없을 때 자차 방향을 보류하는 장면입니다.",
+      "environment": "tunnel",
+      "curve": 110,
+      "fps": 12,
+      "duration": 10,
+      "actors": [
+        {
+          "id": "A",
+          "name": "전방 차량",
+          "history": [
+            {
+              "t": 0,
+              "x": 0,
+              "z": 33
+            },
+            {
+              "t": 14,
+              "x": 0,
+              "z": 39
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "name": "인접 차량",
+          "history": [
+            {
+              "t": 0,
+              "x": 3.4,
+              "z": 38
+            },
+            {
+              "t": 4,
+              "x": 3.4,
+              "z": 41
+            },
+            {
+              "t": 8,
+              "x": 1.1,
+              "z": 44
+            },
+            {
+              "t": 14,
+              "x": 0.3,
+              "z": 50
+            }
+          ]
+        },
+        {
+          "id": "C",
+          "name": "좌측 차량",
+          "history": [
+            {
+              "t": 0,
+              "x": -3.4,
+              "z": 29
+            },
+            {
+              "t": 14,
+              "x": -3.4,
+              "z": 57
+            }
+          ]
+        }
+      ],
+      "relations": {
+        "ego": [
+          "A",
+          "B",
+          "C"
+        ],
+        "vehiclePairs": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "B",
+            "C"
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0,
+          "title": "양축 판단 보류",
+          "detail": "차로 경계와 인접 차량은 표시하지만, 후측방 상황을 확인할 조건이 부족합니다.",
+          "target": "B",
+          "lateral": "ABSTAIN",
+          "longitudinal": "ABSTAIN",
+          "mode": "ABSTAIN",
+          "conditions": "목표 차로와 후측방 시야 확인"
+        }
+      ],
+      "tags": [
+        "trajectory",
+        "future-relation",
+        "multi-vehicle"
+      ]
+    },
+    {
+      "id": "surrounding-cut-in",
+      "label": "주변 차량의 자차 차로 진입",
+      "caseTitle": "주변 차량 진입",
+      "group": "cutin",
+      "action": "abstain",
+      "tags": [
+        "trajectory",
+        "future-relation",
+        "multi-vehicle"
+      ],
+      "summary": "우측 차량 B가 자차 차로로 들어오는 가정 장면입니다. 보라색 리본은 차량 B의 움직임입니다. 자차의 두 판단 축은 보류 상태로 둡니다.",
+      "environment": "overcast",
+      "curve": 34,
+      "fps": 12,
+      "duration": 10,
+      "actors": [
+        {
+          "id": "A",
+          "name": "전방 차량",
+          "history": [
+            {
+              "t": 0,
+              "x": 0,
+              "z": 54
+            },
+            {
+              "t": 14,
+              "x": 0,
+              "z": 63
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "name": "진입하는 우측 차량",
+          "history": [
+            {
+              "t": 0,
+              "x": 3.45,
+              "z": 36
+            },
+            {
+              "t": 2.2,
+              "x": 3.45,
+              "z": 37
+            },
+            {
+              "t": 5.4,
+              "x": 0.15,
+              "z": 39
+            },
+            {
+              "t": 14,
+              "x": 0.08,
+              "z": 48
+            }
+          ]
+        },
+        {
+          "id": "C",
+          "name": "좌측 차량",
+          "history": [
+            {
+              "t": 0,
+              "x": -3.45,
+              "z": 43
+            },
+            {
+              "t": 14,
+              "x": -3.45,
+              "z": 51
+            }
+          ]
+        }
+      ],
+      "relations": {
+        "ego": [
+          "A",
+          "B",
+          "C"
+        ],
+        "vehiclePairs": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "B",
+            "C"
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0,
+          "title": "자차 대응 보류",
+          "detail": "차량 B의 주변 차량 예측을 관찰합니다.",
+          "target": "B",
+          "lateral": "ABSTAIN",
+          "longitudinal": "ABSTAIN",
+          "mode": "ABSTAIN",
+          "conditions": "주변 차량 B의 기동을 관찰하며 자차 속도와 후측방 여유를 별도 확인"
+        },
+        {
+          "t": 3.9,
+          "title": "차량 B의 차로 경계 통과",
+          "detail": "보라색 예측 리본과 관측 상자가 주변 차량 B의 진입을 보여주는 시점입니다.",
+          "target": "B",
+          "lateral": "ABSTAIN",
+          "longitudinal": "ABSTAIN",
+          "mode": "ABSTAIN",
+          "conditions": "주변 차량 B의 기동을 관찰하며 자차 속도와 후측방 여유를 별도 확인"
+        }
+      ]
+    },
+    {
+      "id": "surrounding-lane-exit",
+      "label": "주변 차량의 자차 차로 이탈",
+      "caseTitle": "주변 차량 이탈",
+      "group": "exit",
+      "action": "abstain",
+      "tags": [
+        "trajectory",
+        "future-relation",
+        "multi-vehicle"
+      ],
+      "summary": "전방 차량 B가 자차 차로에서 오른쪽 차로로 빠지는 가정 장면입니다. 차량 B의 변화를 그대로 표시하고 자차 방향은 보류합니다.",
+      "environment": "twilight",
+      "curve": -33,
+      "fps": 12,
+      "duration": 10,
+      "actors": [
+        {
+          "id": "A",
+          "name": "우측 전방 차량",
+          "history": [
+            {
+              "t": 0,
+              "x": 3.45,
+              "z": 61
+            },
+            {
+              "t": 14,
+              "x": 3.45,
+              "z": 75
+            }
+          ]
+        },
+        {
+          "id": "B",
+          "name": "이탈하는 전방 차량",
+          "history": [
+            {
+              "t": 0,
+              "x": 0,
+              "z": 35
+            },
+            {
+              "t": 2.3,
+              "x": 0,
+              "z": 35.5
+            },
+            {
+              "t": 5.8,
+              "x": 3.45,
+              "z": 37
+            },
+            {
+              "t": 14,
+              "x": 3.45,
+              "z": 54
+            }
+          ]
+        },
+        {
+          "id": "C",
+          "name": "좌측 차량",
+          "history": [
+            {
+              "t": 0,
+              "x": -3.45,
+              "z": 40
+            },
+            {
+              "t": 14,
+              "x": -3.45,
+              "z": 50
+            }
+          ]
+        }
+      ],
+      "relations": {
+        "ego": [
+          "A",
+          "B",
+          "C"
+        ],
+        "vehiclePairs": [
+          [
+            "A",
+            "B"
+          ],
+          [
+            "B",
+            "C"
+          ]
+        ]
+      },
+      "events": [
+        {
+          "t": 0,
+          "title": "자차 대응 보류",
+          "detail": "현재 동일 차로 전방의 차량 B를 관찰합니다.",
+          "target": "B",
+          "lateral": "ABSTAIN",
+          "longitudinal": "ABSTAIN",
+          "mode": "ABSTAIN",
+          "conditions": "주변 차량 B의 기동을 관찰하며 자차 속도와 후측방 여유를 별도 확인"
+        },
+        {
+          "t": 4.1,
+          "title": "차량 B의 차로 경계 통과",
+          "detail": "차량 B는 오른쪽으로 움직입니다. 자차에는 방향 안내를 표시하지 않습니다.",
+          "target": "B",
+          "lateral": "ABSTAIN",
+          "longitudinal": "ABSTAIN",
+          "mode": "ABSTAIN",
+          "conditions": "주변 차량 B의 기동을 관찰하며 자차 속도와 후측방 여유를 별도 확인"
+        }
+      ]
+    }
+  ],
+  "tags": [
+    "trajectory",
+    "future-relation",
+    "multi-vehicle"
   ]
 }

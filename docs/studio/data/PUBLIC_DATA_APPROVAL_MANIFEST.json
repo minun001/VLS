@@ -1,4 +1,14 @@
 {
   "version": 1,
+  "dataset": {
+    "title": "The PREVENTION Dataset",
+    "source": "https://prevention-dataset.uah.es/",
+    "license": "CC BY-NC-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/"
+  },
+  "publicationPolicy": {
+    "actualResearchMedia": "APPROVED_ENTRIES_ONLY",
+    "illustrativeMedia": "VLS_ORIGINAL_TRACKED_IN_PUBLIC_FILE_MANIFEST"
+  },
   "entries": []
 }

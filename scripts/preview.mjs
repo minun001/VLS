@@ -4,7 +4,7 @@ import { extname, join, resolve, sep } from 'node:path';
 
 const root=resolve(import.meta.dirname,'../dist');
 const base='/VLS/';
-const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.webm':'video/webm','.webp':'image/webp','.png':'image/png','.woff2':'font/woff2'};
+const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.mp4':'video/mp4','.webm':'video/webm','.webp':'image/webp','.png':'image/png','.woff2':'font/woff2'};
 const server=createServer(async (request,response)=>{
   try {
     const url=new URL(request.url,'http://preview.test');

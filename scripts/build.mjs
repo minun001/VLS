@@ -8,6 +8,17 @@ const repo = await realpath(resolve(import.meta.dirname,'..'));
 const site = join(repo,'site');
 const out = join(repo,'dist');
 const studio = join(repo,'studio-src');
+const stageNames = ['original', 'prediction', 'intelligence'];
+const illustrationMedia = new Map([
+  ['assets/road-example.webp', {scene:'도로 위 미래 교통', stage:'intelligence', resolution:[1280,720]}],
+  ['assets/road-example.webm', {scene:'도로 위 미래 교통', stages:['intelligence'], resolution:[1280,720], durationSeconds:9.978227}],
+  ['assets/graph-example.webp', {scene:'시공간 교통관계', stage:'prediction', resolution:[950,600]}],
+  ['assets/driving-intelligence-example.webp', {scene:'세 단계의 주행 판단', stage:'intelligence', resolution:[1600,900]}],
+  ['assets/driving-intelligence-example.mp4', {scene:'세 단계의 주행 판단', stages:stageNames, resolution:[1600,900], durationSeconds:20.5196}],
+  ...['perceive','represent','predict','understand','decide','explain'].map(step => [
+    'assets/flow-' + step + '.webp', {scene:'VLS 기술 흐름', step, resolution:[1280,720]},
+  ]),
+]);
 
 async function filesUnder(root, directory = root) {
   const paths = [];
@@ -41,15 +52,20 @@ await mkdir(out);
 
 const siteFiles = new Set([
   '.nojekyll','index.html','technology/index.html','experience/index.html','research/index.html',
-  'assets/site.css','assets/site.js','assets/favicon.png','assets/road-example.webp','assets/graph-example.webp',
-  'assets/road-example.webm','assets/visualization.mjs','data/illustration.json',
-  ...['perceive','represent','predict','understand','decide','explain'].map(stage=>'assets/flow-'+stage+'.webp')
+  'assets/site.css','assets/site.js','assets/favicon.png','assets/visualization.mjs','data/illustration.json',
+  ...illustrationMedia.keys(),
 ]);
 for (const name of await filesUnder(site)) {
   assert(siteFiles.delete(name),'배포 대상에 등록되지 않은 제품 페이지 파일 '+name);
   const target=join(out,name);
+  const source=join(site,name);
   await mkdir(resolve(target,'..'),{recursive:true});
-  await copyFile(join(site,name),target);
+  if (/\.(?:html|css|[cm]?js|json)$/i.test(name)) {
+    const text=await readFile(source,'utf8');
+    await writeFile(target,text.replaceAll('\r\n','\n'),'utf8');
+  } else {
+    await copyFile(source,target);
+  }
 }
 assert.equal(siteFiles.size,0,'제품 페이지 필수 파일 누락');
 
@@ -62,8 +78,14 @@ const studioHtml=await readFile(join(out,'studio/index.html'),'utf8');
 assert(studioHtml.includes('<title>Driving Studio — VLS</title>'),'Studio 페이지 제목을 확인하세요.');
 await writeFile(join(out,'presentation/index.html'),studioHtml.replace('<title>Driving Studio — VLS</title>','<title>Presentation — VLS</title>'));
 
+const approval=JSON.parse(await readFile(join(out,'studio/data/PUBLIC_DATA_APPROVAL_MANIFEST.json'),'utf8'));
+const replay=JSON.parse(await readFile(join(out,'studio/data/PUBLIC_REPLAY_MANIFEST.json'),'utf8'));
+const actualByPath=new Map(approval.entries.map(entry=>['studio/'+entry.path,entry]));
+const scenarioByPath=new Map(replay.scenes.flatMap(scene=>scene.assets.map(asset=>['studio/'+asset.path,scene])));
+const mediaType=path=>/\.(?:mp4|webm)$/.test(path)?'video':/\.(?:png|jpg|webp)$/.test(path)?'image':'data';
+const contentType=path=>({'.mp4':'video/mp4','.webm':'video/webm','.webp':'image/webp','.png':'image/png',
+  '.jpg':'image/jpeg','.json':'application/json'})[path.slice(path.lastIndexOf('.'))];
 const list=[];
-const exampleMedia=/^assets\/(?:road-example|graph-example|flow-[a-z]+)\.(?:webm|webp)$/;
 const publicModelCodes=/(?<![A-Za-z0-9_])(?:[ABM]0[2458]|E(?:3|50|100)|Q-L[0-9]+-V[0-9]+|Phase\d{2,})(?![A-Za-z0-9_])/u;
 const experimentLabels=/(?:Ego Action LoRA|Context V\d+|Reconstruction V\d+|Run ID|Checkpoint|Adapter ID)\b/i;
 const textPaths=/\.(?:html|css|[cm]?js|json|md|txt)$/i;
@@ -76,6 +98,7 @@ const prohibited=[
 ];
 for(const name of await filesUnder(out)){
   if(name==='.nojekyll') continue;
+  assert(!/\.(?:map|log|jsonl|safetensors|sqlite|ckpt)$/i.test(name),'공개할 수 없는 빌드 파일 '+name);
   const bytes=await readFile(join(out,name));
   if(textPaths.test(name)){
     const text=bytes.toString('utf8');
@@ -85,12 +108,26 @@ for(const name of await filesUnder(out)){
       ? [...text.matchAll(/(["'`])([^\r\n]{0,250}?)\1/g)].map(match=>match[2]).join('\n') : text;
     assert(!(publicModelCodes.test(content)||experimentLabels.test(content)),'공개 기술명 점검이 필요합니다. '+name);
   }
-  const scope = name.startsWith('studio/data/replay/') ? 'APPROVED_RESEARCH_REPLAY'
-    : exampleMedia.test(name) || name==='data/illustration.json' ? 'SELF_PRODUCED_ILLUSTRATION'
+  const example=illustrationMedia.get(name);
+  const actual=actualByPath.get(name);
+  if(name.startsWith('studio/data/replay/')) assert(actual,'공개 승인된 Replay 파일이 아닙니다. '+name);
+  const scope = actual ? 'APPROVED_RESEARCH_REPLAY'
+    : example || name==='data/illustration.json' ? 'SELF_PRODUCED_ILLUSTRATION'
     : 'PUBLIC_SITE';
-  list.push({path:name,scope,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});
+  const publishing = example ? {
+    classification:'ILLUSTRATIVE', approvalStatus:'VLS_ORIGINAL_FOR_WEBSITE', attribution:'VLS', license:'VLS 웹사이트 게시용',
+    scenarioType:'product_explanation', ...example,
+  } : actual ? {
+    classification:'ACTUAL_RESEARCH', approvalStatus:actual.status, attribution:actual.attribution, license:actual.license,
+    scene:scenarioByPath.get(name)?.label, scenarioType:scenarioByPath.get(name)?.category,
+  } : name==='data/illustration.json' ? {
+    classification:'ILLUSTRATIVE', approvalStatus:'VLS_ORIGINAL_FOR_WEBSITE', attribution:'VLS', license:'VLS 웹사이트 게시용',
+    scene:'공개 Studio 사용 예시', scenarioType:'product_explanation', stages:stageNames,
+  } : null;
+  list.push({path:name,scope,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),
+    ...(publishing&&{media:{type:mediaType(name),contentType:contentType(name),...publishing}})});
 }
-const manifest = {version:1,base:'/VLS/',scope:'PUBLIC_STATIC_SITE',
+const manifest = {version:1,base:'/VLS/',scope:'PUBLIC_STATIC_SITE', approvedResearchFileCount:actualByPath.size,
   entries:list};
 await writeFile(join(out,'PUBLIC_FILE_MANIFEST.json'),JSON.stringify(manifest,null,2)+'\n');
 console.log('VLS /VLS/ build verified',list.length,'published files');

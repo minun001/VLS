@@ -1,254 +1,402 @@
-const cyan = '#75cada';
-const purple = '#bca2e5';
-const amber = '#f1cb79';
+const colors = {
+  ego: '#8ed4ff', observed: '#61d4c6', forecast: '#c6a5ee', advisory: '#f6cb77',
+  ink: '#f3f5f7', muted: '#b9c6d2',
+};
 const W = 1280;
 const H = 540;
-const paintText = (ctx,text,x,y,color,size=14) => {
-  ctx.fillStyle=color;
-  ctx.font='600 '+size+'px "Segoe UI", sans-serif';
-  ctx.fillText(text,x,y);
+
+export const comparisonStages = [
+  { id: 'original', label: 'Original', description: '설명용 전방 영상' },
+  { id: 'prediction', label: 'Prediction', description: '차량 추적, 교통 관계와 미래 예측' },
+  { id: 'intelligence', label: 'VLS Intelligence', description: '교통 예측에 더해진 자차 대응과 조건' },
+];
+
+export const layerOptions = [
+  comparisonStages[0],
+  { id: 'perception', label: 'Vehicle & Road', description: '차량 추적, 도로 영역과 차로' },
+  { id: 'spatial', label: 'Traffic Graph', description: '같은 시점의 차량 위치 및 관측 관계' },
+  ...comparisonStages.slice(1),
+];
+
+export const graphModes = [
+  { id: 'all', label: '전체 유효 관계' },
+  { id: 'ego', label: '자차 중심' },
+  { id: 'observation', label: '관측 관계' },
+  { id: 'prediction', label: '미래 관계' },
+  { id: 'evidence', label: '대응 근거' },
+];
+
+export const actionLabels = {
+  ABSTAIN: '판단 보류',
+  KEEP_LANE: '조건부 차로 유지',
+  CONSIDER_LEFT_LANE_CHANGE: '좌측 차로 변경 고려',
+  CONSIDER_RIGHT_LANE_CHANGE: '우측 차로 변경 고려',
+  CONSIDER_ACCELERATION: '가속 고려',
+  CONSIDER_DECELERATION: '감속 고려',
 };
 
-function position(actor,time) {
-  const points=actor.history;
-  const next=points.findIndex(point=>point.t>=time);
-  if (next===0) return points[0];
-  const end=next<0?points.at(-1):points[next];
-  const start=next<0?points.at(-2):points[next-1];
-  const weight=(time-start.t)/(end.t-start.t);
-  return {x:start.x+(end.x-start.x)*weight,z:start.z+(end.z-start.z)*weight};
-}
-
-export function frameAt(scene,index) {
-  const time=index/scene.fps;
-  const event=scene.events.findLast(item=>item.t<=time);
-  const actors=scene.actors.map(actor=>({
-    id:actor.id,name:actor.name,...position(actor,time),
-    path:Array.from({length:6},(_,seconds)=>position(actor,time+seconds)),
-  }));
-  const pair=scene.actors.slice(0,2);
-  function distance(offset) {
-    const [a,b]=pair.map(actor=>position(actor,time+offset));
-    return {offset,value:Math.hypot(a.x-b.x,a.z-b.z)};
+export function illustrationScenes(source) {
+  if (source?.version !== 1 || source.source !== 'SELF_PRODUCED_ILLUSTRATION') throw new Error('지원되지 않는 시각화 자료');
+  const { alternatives, ...primary } = source;
+  const scenes = [primary, ...(alternatives ?? [])];
+  if (scenes.some(scene => !/^[a-z0-9-]+$/.test(scene.id) || !scene.actors?.length ||
+    !scene.events?.length || scene.events[0].t !== 0 || !(scene.fps > 0 && scene.duration > 0))) {
+    throw new Error('설명용 장면의 필수 자료가 없습니다.');
   }
-  const interaction={
-    pair:pair.map(actor=>actor.id),
-    observation:[-2,-1.5,-1,-.5,0].filter(offset=>time+offset>=0).map(distance),
-    forecast:[0,1,2,3,4,5].map(distance),
-  };
-  return {time,index,event,actors,interaction};
+  return scenes;
 }
 
-function line(ctx,points,color,width=1,dash=[]) {
-  if (points.length<2) return;
+function position(actor, time) {
+  const points = actor.history;
+  const next = points.findIndex(point => point.t >= time);
+  if (next === 0) return points[0];
+  const end = next < 0 ? points.at(-1) : points[next];
+  const start = next < 0 ? points.at(-2) : points[next - 1];
+  const weight = (time - start.t) / (end.t - start.t);
+  return { x: start.x + (end.x - start.x) * weight, z: start.z + (end.z - start.z) * weight };
+}
+
+export function frameAt(scene, index) {
+  const time = index / scene.fps;
+  const event = scene.events.findLast(item => item.t <= time) ?? scene.events[0];
+  const relations = scene.relations ?? { ego: scene.actors.map(actor => actor.id), vehiclePairs: [] };
+  const actors = scene.actors.map(actor => ({
+    id: actor.id, name: actor.name, ...position(actor, time),
+    path: Array.from({ length: 51 }, (_, sample) => position(actor, time + sample / 10)),
+  }));
+  const pair = (relations.vehiclePairs[0] ?? scene.actors.slice(0, 2).map(actor => actor.id))
+    .map(id => scene.actors.find(actor => actor.id === id));
+  function distance(offset) {
+    const [a, b] = pair.map(actor => position(actor, time + offset));
+    return { offset, value: Math.hypot(a.x - b.x, a.z - b.z) };
+  }
+  const interaction = {
+    pair: pair.map(actor => actor.id),
+    observation: [-2, -1.5, -1, -.5, 0].filter(offset => time + offset >= 0).map(distance),
+    forecast: [0, 1, 2, 3, 4, 5].map(distance),
+  };
+  return { time, index, event, actors, relations, interaction, curve: scene.curve ?? 145, environment: scene.environment ?? 'twilight' };
+}
+
+function label(ctx, text, x, y, color, size = 14) {
+  ctx.fillStyle = color;
+  ctx.font = '600 ' + size + 'px "Segoe UI", sans-serif';
+  ctx.fillText(text, x, y);
+}
+
+function line(ctx, points, color, width = 1, dash = []) {
+  if (points.length < 2) return;
   ctx.beginPath();
   ctx.moveTo(...points[0]);
   for (const point of points.slice(1)) ctx.lineTo(...point);
-  ctx.strokeStyle=color;
-  ctx.lineWidth=width;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
   ctx.setLineDash(dash);
   ctx.stroke();
   ctx.setLineDash([]);
 }
 
-function polygon(ctx,points,fill) {
+function tracePolygon(ctx, points) {
   ctx.beginPath();
   ctx.moveTo(...points[0]);
   for (const point of points.slice(1)) ctx.lineTo(...point);
   ctx.closePath();
-  ctx.fillStyle=fill;
+}
+
+function polygon(ctx, points, fill) {
+  tracePolygon(ctx, points);
+  ctx.fillStyle = fill;
   ctx.fill();
 }
 
-function projection(x,z) {
-  const scale=110/(z+11);
-  const turn=Math.pow(Math.min(110,z)/110,1.40)*180;
-  return [W*.51+x*17*scale+turn,H*.32+scale*41];
-}
-
-function samplePoints(near,far,count=42) {
-  return Array.from({length:count},(_,index)=>near+(far-near)*index/(count-1));
-}
-
-function roadEdge(x,near=0,far=123) {
-  return samplePoints(near,far).map(z=>projection(x,z));
-}
-
-function horizon(ctx) {
-  const sky=ctx.createLinearGradient(0,0,0,H*.50);
-  sky.addColorStop(0,'#111923');
-  sky.addColorStop(.68,'#5b6b78');
-  sky.addColorStop(1,'#23303a');
-  ctx.fillStyle=sky;
-  ctx.fillRect(0,0,W,H);
-  polygon(ctx,[[0,212],[110,185],[218,194],[318,170],[426,198],[610,187],[754,163],
-    [853,174],[982,191],[1080,172],[W,197],[W,H],[0,H]],'#25313b');
-  polygon(ctx,[[0,224],[175,209],[344,208],[522,203],[752,190],[969,207],[W,200],[W,H],[0,H]],'#161e26');
-}
-
-function drawLaneReference(ctx,conditional) {
-  const path=samplePoints(0,40);
-  const width=i=>.88*Math.cos(i*Math.PI/2);
-  const left=path.map((z,i)=>projection(-width(i/(path.length-1)),z));
-  const right=path.map((z,i)=>projection(width(i/(path.length-1)),z));
-  const tint=ctx.createLinearGradient(0,227,0,H);
-  tint.addColorStop(0,conditional?'#f1cb7900':'#cad1d600');
-  tint.addColorStop(1,conditional?'#f1cb7960':'#b5c3cf28');
-  polygon(ctx,[...left,...right.reverse()],tint);
-  if(!conditional) return;
-  for (const z of [3.5,7,11.6,17.3,24.5]) {
-    const [x,y]=projection(0,z);
-    const wing=110/(z+2);
-    line(ctx,[[x-wing,y+wing*.24],[x,y-wing*.19],[x+wing,y+wing*.24]],
-      '#f3d28cdc',Math.max(1.3,3.3-z*.07));
+function circle(ctx, point, radius, fill, border) {
+  ctx.beginPath();
+  ctx.arc(...point, radius, 0, Math.PI * 2);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (border) {
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
   }
 }
 
-function smoothPath(points) {
-  const samples=[];
-  for(let i=0;i<points.length-1;i++) {
-    const a=points[Math.max(0,i-1)], b=points[i], c=points[i+1], d=points[Math.min(points.length-1,i+2)];
-    for(let step=0;step<8;step++) {
-      const t=step/8,t2=t*t,t3=t2*t;
-      const value=key=>.5*((2*b[key])+(-a[key]+c[key])*t+(2*a[key]-5*b[key]+4*c[key]-d[key])*t2+
-        (-a[key]+3*b[key]-3*c[key]+d[key])*t3);
-      samples.push({x:value('x'),z:value('z')});
+function projection(record, x, z) {
+  const scale = 110 / (z + 11);
+  const turn = Math.pow(Math.min(120, z) / 120, 1.5) * record.curve;
+  return [W * .51 + x * 17 * scale + turn, H * .32 + scale * 41];
+}
+
+function samplePoints(near, far, count = 54) {
+  return Array.from({ length: count }, (_, index) => near + (far - near) * index / (count - 1));
+}
+
+function roadEdge(record, x, near = 0, far = 123) {
+  return samplePoints(near, far).map(z => projection(record, x, z));
+}
+
+function skyAndTerrain(ctx, environment) {
+  const sky = ctx.createLinearGradient(0, 0, 0, H * .53);
+  const skies = {
+    day: ['#617883', '#adbbc0', '#e1d8c8'],
+    overcast: ['#384453', '#73818b', '#a7a59d'],
+    tunnel: ['#141920', '#3c4551', '#777b76'],
+    twilight: ['#172737', '#536775', '#af9a88'],
+  };
+  const [high, middle, low] = skies[environment] ?? skies.twilight;
+  sky.addColorStop(0, high);
+  sky.addColorStop(.68, middle);
+  sky.addColorStop(1, low);
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+  polygon(ctx, [[0, 212], [110, 185], [218, 194], [318, 170], [426, 198], [610, 187], [754, 163],
+    [853, 174], [982, 191], [1080, 172], [W, 197], [W, H], [0, H]], '#293743');
+  polygon(ctx, [[0, 224], [175, 209], [344, 208], [522, 203], [752, 190], [969, 207], [W, 200], [W, H], [0, H]], '#1f2930');
+  if (environment === 'tunnel') {
+    ctx.fillStyle = '#111820';
+    ctx.fillRect(0, 0, W, 111);
+    polygon(ctx, [[0, 105], [165, 114], [462, 212], [0, 266]], '#1b252b');
+    polygon(ctx, [[W, 104], [1130, 116], [855, 216], [W, 268]], '#1b252b');
+    line(ctx, [[0, 113], [756, 188], [W, 110]], '#616764', 1.4);
+  }
+}
+
+function chevron(ctx, point, next, width, color, stroke) {
+  const [x, y] = point;
+  const length = Math.hypot(next[0] - x, next[1] - y);
+  if (length < .1) return;
+  const ux = (next[0] - x) / length;
+  const uy = (next[1] - y) / length;
+  const back = width * .25;
+  line(ctx, [
+    [x - ux * back - uy * width, y - uy * back + ux * width],
+    [x + ux * back, y + uy * back],
+    [x - ux * back + uy * width, y - uy * back - ux * width],
+  ], color, stroke);
+}
+
+function lateralDirection(event) {
+  if (event.lateral === 'CONSIDER_LEFT_LANE_CHANGE') return -1;
+  if (event.lateral === 'CONSIDER_RIGHT_LANE_CHANGE') return 1;
+  return 0;
+}
+
+function paintAdvisory(ctx, record) {
+  if (record.event.lateral === 'ABSTAIN') {
+    line(ctx, roadEdge(record, 0, 4, 36), '#b5c3cf50', 2);
+    return;
+  }
+  const direction = lateralDirection(record.event);
+  function offset(z) {
+    const transition = Math.max(0, Math.min(1, (z - 5) / 27));
+    return direction * 3.52 * transition ** 2 * (3 - 2 * transition);
+  }
+  const depth = samplePoints(0, direction ? 52 : 42);
+  const extent = direction ? 52 : 42;
+  const width = z => .82 * Math.pow(1 - z / extent, .59);
+  const left = depth.map(z => projection(record, offset(z) - width(z), z));
+  const right = depth.map(z => projection(record, offset(z) + width(z), z));
+  const tint = ctx.createLinearGradient(0, 230, 0, H);
+  tint.addColorStop(0, '#f1cb7900');
+  tint.addColorStop(.56, '#f1cb7955');
+  tint.addColorStop(1, '#f1cb797d');
+  polygon(ctx, [...left, ...right.toReversed()], tint);
+  line(ctx, left, '#f1cb796c', .8);
+  line(ctx, right, '#f1cb796c', .8);
+  for (const z of [3.5, 7.5, 12, 17.5, 24, 32]) {
+    chevron(ctx, projection(record, offset(z), z), projection(record, offset(z + .8), z + .8),
+      165 / (z + 4), '#ffe3a5ed', Math.max(1.2, 3.1 - z * .067));
+  }
+}
+
+function futureTraffic(ctx, record, actor, focused, showHorizon, sourceOnly) {
+  const points = actor.path;
+  const thickness = i => (focused ? .51 : .33) * Math.pow(1 - i / (points.length - 1), .72);
+  const left = points.map((point, i) => projection(record, point.x - thickness(i), point.z));
+  const right = points.map((point, i) => projection(record, point.x + thickness(i), point.z));
+  const origin = projection(record, actor.x, actor.z);
+  const end = projection(record, points.at(-1).x, points.at(-1).z);
+  if (Math.hypot(end[0] - origin[0], end[1] - origin[1]) < 2) return;
+  const fade = ctx.createLinearGradient(...origin, ...end);
+  fade.addColorStop(0, focused ? '#c6a5eebf' : '#c6a5ee8a');
+  fade.addColorStop(1, '#c6a5ee20');
+  polygon(ctx, [...left, ...right.toReversed()], fade);
+  line(ctx, points.map(p => projection(record, p.x, p.z)), focused ? '#e2cdffdc' : '#be9ae6aa', focused ? 1.55 : .9);
+  for (const horizon of [1, 3, 5]) {
+    if (!showHorizon || sourceOnly && !focused) continue;
+    const point = points[horizon * 10];
+    const [x, y] = projection(record, point.x, point.z);
+    circle(ctx, [x, y], 2.3, colors.forecast);
+    if (focused || horizon === 5) label(ctx, '+' + horizon + 's', x + 6, y - 1, '#ebd8ff', 11);
+  }
+}
+
+function paintVehicle(ctx, record, actor, tracking, focused) {
+  const [x, y] = projection(record, actor.x, actor.z);
+  const w = 1540 / (actor.z + 9);
+  const h = w * .54;
+  ctx.fillStyle = '#080b12';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 3, w * .65, h * .25, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const shell = ctx.createLinearGradient(0, y - h, 0, y);
+  const body = actor.id === 'B' ? '#576470' : actor.id === 'C' ? '#a69f94' : '#687c8b';
+  shell.addColorStop(0, body);
+  shell.addColorStop(1, '#24323e');
+  polygon(ctx, [[x - w * .53, y], [x - w * .54, y - h * .66], [x - w * .36, y - h],
+    [x + w * .36, y - h], [x + w * .55, y - h * .64], [x + w * .55, y]], shell);
+  polygon(ctx, [[x - w * .32, y - h * .9], [x + w * .34, y - h * .9], [x + w * .41, y - h * .61],
+    [x - w * .39, y - h * .61]], '#25313b');
+  ctx.fillStyle = '#db8179';
+  ctx.fillRect(x - w * .50, y - h * .47, w * .20, 2.4);
+  ctx.fillRect(x + w * .28, y - h * .47, w * .20, 2.4);
+  if (!tracking) return;
+  const color = focused ? colors.advisory : colors.ego;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = focused ? 2 : 1;
+  ctx.strokeRect(x - w * .64, y - h - 6, w * 1.28, h + 10);
+  label(ctx, actor.id, x + 4, y - h - 11, color, focused ? 17 : 14);
+}
+
+function trafficEdges(ctx, record, point, ego, options) {
+  const { future, focus, graphMode, horizon } = options;
+  const actorById = new Map(record.actors.map(actor => [actor.id, actor]));
+  const observation = graphMode === 'all' || graphMode === 'observation';
+  const evidence = graphMode === 'evidence';
+  const paths = (includeFuture, ids) => ids.flatMap(id => {
+    const actor = actorById.get(id);
+    return actor ? [point(includeFuture ? actor.path[horizon * 10] : actor)] : [];
+  });
+  if (observation || graphMode === 'ego' || evidence) {
+    for (const id of record.relations.ego) {
+      if (evidence && id !== focus) continue;
+      line(ctx, [ego, ...paths(false, [id])], id === focus && evidence ? colors.advisory : '#8ed4ff8a',
+        id === focus && evidence ? 2.2 : 1.15);
     }
   }
-  return [...samples,points.at(-1)];
-}
-
-function futureTraffic(ctx,actor,focused) {
-  const points=smoothPath(actor.path);
-  const thickness=i=>(focused ? .48 : .28)*Math.pow(1-i/(points.length-1),.65);
-  const a=points.map((point,i)=>projection(point.x-thickness(i),point.z));
-  const b=points.map((point,i)=>projection(point.x+thickness(i),point.z));
-  polygon(ctx,[...a,...b.reverse()],focused?'#bca2e587':'#bca2e54d');
-  const end=points.at(-1);
-  const start=points.at(-4);
-  const [x,y]=projection(end.x,end.z);
-  const [sx,sy]=projection(start.x,start.z);
-  if(Math.hypot(x-sx,y-sy)>1) {
-    const angle=Math.atan2(y-sy,x-sx), size=focused?8:5;
-    line(ctx,[[x-size*Math.cos(angle-.55),y-size*Math.sin(angle-.55)],[x,y],
-      [x-size*Math.cos(angle+.55),y-size*Math.sin(angle+.55)]],purple,1.6);
+  if (observation || evidence) {
+    for (const pair of record.relations.vehiclePairs) {
+      if (evidence && !pair.includes(focus)) continue;
+      line(ctx, paths(false, pair), evidence ? '#f6cb77b9' : '#61d4c6b0', evidence ? 1.6 : 1.1, [4, 3]);
+    }
+  }
+  if (future && (graphMode === 'all' || graphMode === 'prediction' || evidence)) {
+    for (const pair of record.relations.vehiclePairs) {
+      if (evidence && !pair.includes(focus)) continue;
+      line(ctx, paths(true, pair), evidence ? '#f6cb77b9' : '#c6a5eecf', evidence ? 1.7 : 1.35, [6, 4]);
+    }
   }
 }
 
-function paintVehicle(ctx,actor,layer,focused) {
-  const [x,y]=projection(actor.x,actor.z);
-  const w=1450/(actor.z+9), h=w*.52;
-  ctx.fillStyle='#090d13';
-  ctx.beginPath(); ctx.ellipse(x,y+3,w*.65,h*.25,0,0,Math.PI*2); ctx.fill();
-  polygon(ctx,[[x-w*.53,y],[x-w*.54,y-h*.66],[x-w*.36,y-h],[x+w*.36,y-h],[x+w*.55,y-h*.64],[x+w*.55,y]],'#243440');
-  polygon(ctx,[[x-w*.32,y-h*.9],[x+w*.34,y-h*.9],[x+w*.41,y-h*.61],[x-w*.39,y-h*.61]],'#708391');
-  ctx.fillStyle='#cf706b';
-  ctx.fillRect(x-w*.50,y-h*.47,w*.20,2.5);
-  ctx.fillRect(x+w*.28,y-h*.47,w*.20,2.5);
-  if(layer==='original') return;
-  const color=focused?amber:cyan;
-  ctx.strokeStyle=color;
-  ctx.lineWidth=focused?2:1;
-  ctx.strokeRect(x-w*.66,y-h-7,w*1.32,h+11);
-  paintText(ctx,actor.id,x+4,y-h-12,color,focused?17:14);
-}
-
-export function drawRoad(canvas,record,{layer='intelligence'}={}) {
-  const ctx=canvas.getContext('2d');
+export function drawRoad(canvas, record, { layer = 'intelligence', graphMode = 'all', horizon = 3, showHorizons = false } = {}) {
+  const ctx = canvas.getContext('2d');
+  const tracking = layer !== 'original';
+  const relations = ['spatial', 'prediction', 'intelligence'].includes(layer);
+  const future = layer === 'prediction' || layer === 'intelligence';
+  const focus = layer === 'intelligence' ? record.event.target : null;
   ctx.save();
-  ctx.scale(canvas.width/W,canvas.height/H);
-  horizon(ctx);
-  const left=roadEdge(-5.35),right=roadEdge(5.35);
-  const asphalt=ctx.createLinearGradient(0,180,0,H);
-  asphalt.addColorStop(0,'#303941');asphalt.addColorStop(1,'#171e25');
-  polygon(ctx,[...left,...right.toReversed()],asphalt);
-  line(ctx,left,'#a7adb795',1.4);
-  line(ctx,right,'#a7adb795',1.4);
-  if(layer==='perception') polygon(ctx,[...left,...right.toReversed()],'#75cada10');
-  for (const boundary of [-1.72,1.72]) {
-    const offset=record.time*4%7;
-    for (let z=-offset;z<106;z+=7) {
-      if(z+3<0) continue;
-      line(ctx,[projection(boundary,Math.max(0,z)),projection(boundary,z+3)],
-        '#d6dee5ad',Math.max(1,3.4-z*.041));
+  ctx.scale(canvas.width / W, canvas.height / H);
+  skyAndTerrain(ctx, record.environment);
+  const left = roadEdge(record, -5.35);
+  const right = roadEdge(record, 5.35);
+  const roi = [...left, ...right.toReversed()];
+  const asphalt = ctx.createLinearGradient(0, 180, 0, H);
+  asphalt.addColorStop(0, '#465057');
+  asphalt.addColorStop(1, '#192127');
+  polygon(ctx, roi, asphalt);
+  if (tracking) polygon(ctx, roi, '#75cada0c');
+  line(ctx, left, tracking ? '#8ebac9bd' : '#d2d1c8b0', 1.5);
+  line(ctx, right, tracking ? '#8ebac9bd' : '#d2d1c8b0', 1.5);
+  for (const boundary of [-1.72, 1.72]) {
+    const offset = record.time * 4 % 7;
+    for (let z = -offset; z < 106; z += 7) {
+      if (z + 3 < 0) continue;
+      line(ctx, [projection(record, boundary, Math.max(0, z)), projection(record, boundary, z + 3)],
+        '#e1e1d9af', Math.max(1, 3.4 - z * .041));
     }
   }
-  if(layer==='prediction'||layer==='intelligence') {
-    const isAdvisory=layer==='intelligence'&&record.event.mode==='CONDITIONAL';
-    drawLaneReference(ctx,isAdvisory);
-    for(const actor of record.actors) futureTraffic(ctx,actor,actor.id===record.event.target);
+  ctx.save();
+  tracePolygon(ctx, roi);
+  ctx.clip();
+  if (future) {
+    for (const actor of record.actors) futureTraffic(ctx, record, actor, actor.id === focus, showHorizons, false);
   }
-  for(const actor of [...record.actors].sort((a,b)=>b.z-a.z)){
-    paintVehicle(ctx,actor,layer,layer==='intelligence'&&actor.id===record.event.target);
+  if (relations) {
+    const ego = projection(record, 0, 2.65);
+    const point = ({ x, z }) => projection(record, x, z);
+    trafficEdges(ctx, record, point, ego, { future, focus, graphMode, horizon });
+    for (const actor of record.actors) circle(ctx, point(actor), 2.7, actor.id === focus ? colors.advisory : colors.ego);
+    circle(ctx, ego, 4, '#152635', colors.ego);
+    label(ctx, 'EGO', ego[0] + 11, ego[1] + 4, colors.ego, 12);
   }
-  const shade=ctx.createLinearGradient(0,H*.65,0,H);
-  shade.addColorStop(0,'#10131900');
-  shade.addColorStop(1,'#0b0e13c9');
-  ctx.fillStyle=shade;ctx.fillRect(0,H*.65,W,H*.35);
-  paintText(ctx,'VLS  /  FRONT VIEW',34,47,'#f1f5f8',18);
-  paintText(ctx,'ILLUSTRATIVE SCENARIO',W-252,H-24,'#d4dce4',13);
+  if (layer === 'intelligence') paintAdvisory(ctx, record);
+  ctx.restore();
+  for (const actor of [...record.actors].sort((a, b) => b.z - a.z)) {
+    paintVehicle(ctx, record, actor, tracking, actor.id === focus);
+  }
+  label(ctx, 'ILLUSTRATIVE SCENARIO', 32, 38, '#f2f5f7', 14);
   ctx.restore();
 }
 
-export function drawGraph(canvas,record,{layer='intelligence'}={}) {
-  const ctx=canvas.getContext('2d');
-  const w=canvas.width,h=canvas.height;
-  const future=layer==='prediction'||layer==='intelligence';
-  const point=({x,z})=>[w*.5+x*w*.078,h*.84-z*h*.00965];
-  ctx.fillStyle='#151b23';ctx.fillRect(0,0,w,h);
-  for(let z=0;z<=70;z+=10) line(ctx,[point({x:-5,z}),point({x:5,z})],'#2d3944');
-  for(const x of [-5,-1.75,1.75,5]) line(ctx,[point({x,z:0}),point({x,z:70})],
-    '#5b6a79',1,Math.abs(x)===5?[]:[4,6]);
-  const ego=point({x:0,z:0});
-  const [a,b]=record.actors;
-  line(ctx,[point(a),point(b)],'#75cada7a',1.4,[3,4]);
-  for(const actor of record.actors){
-    const current=point(actor);
-    const focused=actor.id===record.event.target&&layer==='intelligence';
-    if(layer!=='original') line(ctx,[ego,current],'#75cada79',focused?2:1);
-    if(future) {
-      line(ctx,smoothPath(actor.path).map(point),purple,focused?3:1.8,[5,4]);
-      for(const horizon of [1,3,5]) {
-        ctx.beginPath();
-        ctx.arc(...point(actor.path[horizon]),focused?4:2.6,0,Math.PI*2);
-        ctx.fillStyle=purple;ctx.fill();
+export function drawGraph(canvas, record, { layer = 'intelligence', graphMode = 'all', horizon = 3 } = {}) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  const future = layer === 'prediction' || layer === 'intelligence';
+  const point = ({ x, z }) => [w * .5 + x * w * .075, h * .84 - z * h * .00825];
+  ctx.fillStyle = '#101820';
+  ctx.fillRect(0, 0, w, h);
+  for (let z = 0; z <= 90; z += 10) line(ctx, [point({ x: -5, z }), point({ x: 5, z })], '#2d3944');
+  for (const x of [-5, -1.75, 1.75, 5]) {
+    line(ctx, [point({ x, z: 0 }), point({ x, z: 90 })], '#596775', 1, Math.abs(x) === 5 ? [] : [4, 6]);
+  }
+  const ego = point({ x: 0, z: 0 });
+  const focus = layer === 'intelligence' ? record.event.target : null;
+  if (layer !== 'original' && layer !== 'perception') trafficEdges(ctx, record, point, ego, { future, focus, graphMode, horizon });
+  for (const actor of record.actors) {
+    const current = point(actor);
+    const focused = actor.id === focus;
+    if (future) {
+      line(ctx, actor.path.map(point), '#c6a5eecc', focused ? 2.8 : 1.8);
+      for (const offset of [1, 3, 5]) {
+        const at = point(actor.path[offset * 10]);
+        circle(ctx, at, focused ? 3.5 : 2.3, colors.forecast, offset === horizon ? colors.ink : null);
       }
     }
-    ctx.beginPath();ctx.roundRect(current[0]-8,current[1]-11,16,22,3);
-    ctx.fillStyle=cyan;ctx.fill();
-    if(focused) {ctx.strokeStyle=amber;ctx.lineWidth=2.5;ctx.stroke();}
-    paintText(ctx,actor.id,current[0]+14,current[1]+5,focused?amber:cyan,16);
+    ctx.beginPath();
+    ctx.roundRect(current[0] - 7, current[1] - 10, 14, 20, 3);
+    ctx.fillStyle = focused ? '#e8bf72' : '#73b6d6';
+    ctx.fill();
+    label(ctx, actor.id, current[0] + 12, current[1] + 5, focused ? colors.advisory : colors.ego, 15);
   }
-  ctx.beginPath();ctx.roundRect(ego[0]-8,ego[1]-11,16,22,3);
-  ctx.fillStyle='#f3f7fa';ctx.fill();
-  paintText(ctx,'EGO',ego[0]+16,ego[1]+5,'#f3f7fa',14);
-  paintText(ctx,'VLS  /  TEMPORAL GRAPH',24,34,'#f1f5f8',17);
-  paintText(ctx,'ILLUSTRATIVE SCENARIO',24,h-17,'#b2beca',12);
+  circle(ctx, ego, 7, '#eaf1f6', colors.ego);
+  label(ctx, 'EGO', ego[0] + 14, ego[1] + 4, colors.ink, 13);
+  label(ctx, 'TRAFFIC GRAPH', 22, 34, colors.ink, 17);
+  label(ctx, 'ILLUSTRATIVE SCENARIO', 22, h - 19, colors.muted, 12);
 }
 
-export function drawInteraction(canvas,record) {
-  const ctx=canvas.getContext('2d');
-  const w=canvas.width,h=canvas.height;
-  const {observation,forecast}=record.interaction;
-  const values=[...observation,...forecast].map(point=>point.value);
-  const top=Math.max(6,Math.ceil(Math.max(...values)/3)*3);
-  const x=t=>65+(t+2)*(w-92)/7;
-  const y=v=>42+(1-v/top)*(h-90);
-  ctx.fillStyle='#181f28';ctx.fillRect(0,0,w,h);
-  for(let i=0;i<=3;i++) {
-    const v=top*i/3;
-    line(ctx,[[x(-2),y(v)],[x(5),y(v)]],'#3c4853');
-    paintText(ctx,String(v),23,y(v)+4,'#c6cfda',13);
+export function drawInteraction(canvas, record) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  const { observation, forecast } = record.interaction;
+  const values = [...observation, ...forecast].map(point => point.value);
+  const top = Math.max(6, Math.ceil(Math.max(...values) / 3) * 3);
+  const x = t => 65 + (t + 2) * (w - 92) / 7;
+  const y = v => 42 + (1 - v / top) * (h - 90);
+  ctx.fillStyle = '#151d26';
+  ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i <= 3; i++) {
+    const v = top * i / 3;
+    line(ctx, [[x(-2), y(v)], [x(5), y(v)]], '#3c4853');
+    label(ctx, String(v), 23, y(v) + 4, colors.muted, 13);
   }
-  line(ctx,[[x(0),y(0)],[x(0),y(top)]],'#8a96a2',1.2,[4,4]);
-  const coord=p=>[x(p.offset),y(p.value)];
-  for(const [series,color,dash] of [[observation,cyan,[]],[forecast,purple,[6,4]]]){
-    line(ctx,series.map(coord),color,2.6,dash);
-    for(const p of series) {
-      ctx.beginPath();ctx.arc(...coord(p),3.4,0,Math.PI*2);
-      ctx.fillStyle=color;ctx.fill();
-    }
+  line(ctx, [[x(0), y(0)], [x(0), y(top)]], '#8a96a2', 1.2, [4, 4]);
+  const coord = p => [x(p.offset), y(p.value)];
+  for (const [series, color, dash] of [[observation, colors.observed, []], [forecast, colors.forecast, [6, 4]]]) {
+    line(ctx, series.map(coord), color, 2.6, dash);
+    for (const p of series) circle(ctx, coord(p), 3.4, color);
   }
-  for(const i of [-2,0,1,3,5]) paintText(ctx,(i>0?'+':'')+i+' s',x(i)-10,h-17,'#c6cfda',13);
-  paintText(ctx,record.interaction.pair.join(' – ')+'  /  RELATIVE GAP',24,24,'#f2f5f8',15);
+  for (const i of [-2, 0, 1, 3, 5]) label(ctx, (i > 0 ? '+' : '') + i + ' s', x(i) - 10, h - 17, colors.muted, 13);
+  label(ctx, record.interaction.pair.join(' – ') + '  /  RELATIVE GAP', 24, 24, colors.ink, 15);
 }

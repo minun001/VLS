@@ -23,7 +23,7 @@
   <div class="section-head"><h2>영상에서 판단까지</h2><p>관측, 예측, 언어 해석의 출처를 연결합니다.</p></div>
   <ol class="research-flow" aria-label="VLS 데이터 변환 단계" lang="en">
     <li>Original RGB</li><li>Traffic Perception</li><li>Spatial Representation</li><li>Observation TKG</li>
-    <li>Future Prediction</li><li>Prediction TKG</li><li>Vision-Language Understanding</li><li>Driving Advisory</li>
+    <li>DTGCA Future Prediction</li><li>Prediction TKG</li><li>Vision-Language Understanding</li><li>Driving Advisory</li>
   </ol>
   <div class="research-lines">
     <p><strong>공간 정보</strong><span>Depth는 영상에서 추정한 가시 표면의 깊이입니다. Topview는 차량의 상대 위치와 거리 변화를 표현합니다. 차량쌍 거리는 모델 좌표 단위인 <b>model-m</b>으로 기록합니다.</span></p>
@@ -31,11 +31,23 @@
     <p><strong>자차 대응</strong><span>관측 창은 20개 시점으로 맞춥니다. Vision-Language Model은 그중 10장의 전방 RGB와 Observation TKG, Prediction TKG를 함께 해석합니다.</span></p>
   </div>
 </section>
+
+<section class="shell section research-media" aria-labelledby="research-media-heading">
+  <div class="section-head"><h2 id="research-media-heading">근거가 연결되는 화면</h2>
+    <p>주변 차량 궤적과 그 관계를 읽고, 같은 시각의 자차 대응 및 적용 조건을 확인합니다.</p></div>
+  <figure class="story-figure">
+    <img src="/VLS/assets/flow-explain.webp" alt="자체 제작 전방 시각화와 교통 그래프에서 관측, 예측 및 조건부 대응을 확인하는 예시"
+      width="1280" height="720" loading="lazy">
+    <figcaption><span>교통관계와 자차 대응</span><span>자체 제작 시각화 · 실제 VLM 판단과 독립</span></figcaption>
+  </figure>
+  <a class="text-link" href="/VLS/experience/#scenario-explorer">세 단계 시연에서 탐색 ↗</a>
+</section>
 <section class="paper-section" aria-labelledby="evaluation-heading"><div class="shell section">
   <div class="section-head"><h2 id="evaluation-heading">평가 방법</h2></div>
   <div class="research-lines">
     <p><strong>Trajectory Prediction</strong><span>지원되는 미래 시점에서 예측 위치와 참조 궤적을 비교합니다.</span></p>
     <p><strong>Maneuver Prediction</strong><span>차로 유지와 좌·우측 차로 변경을 분류하고 방향별 재현율을 평가합니다.</span></p>
+    <p><strong>Crossing-time Estimation</strong><span>차로 경계를 넘는 사건의 정의와 기준 시각을 맞춘 뒤 시간을 비교합니다.</span></p>
     <p><strong>Evidence Grounding</strong><span>차량과 인용 근거가 해당 시점의 관측·예측 기록에 존재하는지 확인합니다.</span></p>
     <p><strong>Driving Advisory Validation</strong><span>종·횡방향 판단, 적용 조건과 보류 상태가 기록된 근거와 일치하는지 검토합니다.</span></p>
   </div>
@@ -44,9 +56,9 @@
   <div><h2 id="limitations-heading">연구의 적용 범위</h2></div>
   <div>
     <p>전방 카메라만으로 자차의 속도나 후측방 여유를 확인하기 어려운 상황이 있습니다. 이런 경우 VLS는 확인 조건을 명시하거나 판단을 보류합니다.</p>
-    <p>VLS는 연구용 주행 대응 제안 기술입니다. Ego 안내는 정성적 방향을 표현합니다. 모델 선택과 분리한 독립 시험, 전문가 행동 평가, 실제 차량에서의 제어 성능은 별도 검증 대상입니다.</p>
-    <p>공개 시연의 예시는 자체 제작했습니다. 인터넷 공개 승인이 확인된 실제 영상과 모델 결과는 <a class="text-link" href="/VLS/experience/">Experience</a>에 등록합니다.</p>
-    <div class="actions public-actions"><a class="button" href="/VLS/PUBLIC_FILE_MANIFEST.json">공개 파일 목록</a><a class="button" href="/VLS/studio/data/PUBLIC_DATA_APPROVAL_MANIFEST.json">실제 자료 승인 목록</a></div>
+    <p>VLS는 연구용 주행 대응 제안 기술입니다. Ego 안내는 정성적 방향을 표현합니다. 독립 시험과 전문가 행동 평가는 공개 시연에 포함되지 않습니다. 실제 차량 제어는 이 연구 시제품의 범위 밖입니다.</p>
+    <p>자체 제작한 공개 설명 장면에서 연구 시각화의 동작을 확인할 수 있습니다. <a class="text-link" href="/VLS/experience/#scenario-explorer">세 단계 설명 시연에서</a> 관측, 미래 예측으로 표현하는 관계, 조건부 대응이 어떻게 구분되는지 볼 수 있습니다.</p>
+    <div class="actions public-actions"><a class="button" href="/VLS/PUBLIC_FILE_MANIFEST.json">공개 파일 목록</a><a class="button" href="/VLS/studio/data/PUBLIC_DATA_APPROVAL_MANIFEST.json">공개 승인 자료 원장</a></div>
   </div>
 </section>
 </main>

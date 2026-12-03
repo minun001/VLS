@@ -2,7 +2,55 @@
   "version": 1,
   "base": "/VLS/",
   "scope": "PUBLIC_STATIC_SITE",
+  "approvedResearchFileCount": 0,
   "entries": [
+    {
+      "path": "assets/driving-intelligence-example.mp4",
+      "scope": "SELF_PRODUCED_ILLUSTRATION",
+      "bytes": 2151239,
+      "sha256": "886e540247905da09460cbb6f6c9e28198dc94d37ecf014b028a8e3e3061e14c",
+      "media": {
+        "type": "video",
+        "contentType": "video/mp4",
+        "classification": "ILLUSTRATIVE",
+        "approvalStatus": "VLS_ORIGINAL_FOR_WEBSITE",
+        "attribution": "VLS",
+        "license": "VLS 웹사이트 게시용",
+        "scenarioType": "product_explanation",
+        "scene": "세 단계의 주행 판단",
+        "stages": [
+          "original",
+          "prediction",
+          "intelligence"
+        ],
+        "resolution": [
+          1600,
+          900
+        ],
+        "durationSeconds": 20.5196
+      }
+    },
+    {
+      "path": "assets/driving-intelligence-example.webp",
+      "scope": "SELF_PRODUCED_ILLUSTRATION",
+      "bytes": 49976,
+      "sha256": "5e522d72611405913443a4d39981335cb823a24da609d92d10bd29fe885b894c",
+      "media": {
+        "type": "image",
+        "contentType": "image/webp",
+        "classification": "ILLUSTRATIVE",
+        "approvalStatus": "VLS_ORIGINAL_FOR_WEBSITE",
+        "attribution": "VLS",
+        "license": "VLS 웹사이트 게시용",
+        "scenarioType": "product_explanation",
+        "scene": "세 단계의 주행 판단",
+        "stage": "intelligence",
+        "resolution": [
+          1600,
+          900
+        ]
+      }
+    },
     {
       "path": "assets/favicon.png",
       "scope": "PUBLIC_SITE",
@@ -13,121 +61,274 @@
       "path": "assets/flow-decide.webp",
       "scope": "SELF_PRODUCED_ILLUSTRATION",
       "bytes": 29642,
-      "sha256": "53721e3893709ad48751904beff3f8241ba74d417a47012ff14e2f286d53b1e0"
+      "sha256": "53721e3893709ad48751904beff3f8241ba74d417a47012ff14e2f286d53b1e0",
+      "media": {
+        "type": "image",
+        "contentType": "image/webp",
+        "classification": "ILLUSTRATIVE",
+        "approvalStatus": "VLS_ORIGINAL_FOR_WEBSITE",
+        "attribution": "VLS",
+        "license": "VLS 웹사이트 게시용",
+        "scenarioType": "product_explanation",
+        "scene": "VLS 기술 흐름",
+        "step": "decide",
+        "resolution": [
+          1280,
+          720
+        ]
+      }
     },
     {
       "path": "assets/flow-explain.webp",
       "scope": "SELF_PRODUCED_ILLUSTRATION",
       "bytes": 35658,
-      "sha256": "7899bb112b63b45762355ae94e1ef55764ff490d6f46cfe001378ad45a9f2f27"
+      "sha256": "7899bb112b63b45762355ae94e1ef55764ff490d6f46cfe001378ad45a9f2f27",
+      "media": {
+        "type": "image",
+        "contentType": "image/webp",
+        "classification": "ILLUSTRATIVE",
+        "approvalStatus": "VLS_ORIGINAL_FOR_WEBSITE",
+        "attribution": "VLS",
+        "license": "VLS 웹사이트 게시용",
+        "scenarioType": "product_explanation",
+        "scene": "VLS 기술 흐름",
+        "step": "explain",
+        "resolution": [
+          1280,
+          720
+        ]
+      }
     },
     {
       "path": "assets/flow-perceive.webp",
       "scope": "SELF_PRODUCED_ILLUSTRATION",
       "bytes": 24106,
-      "sha256": "93154dbbc563d32327590ef79130a263b5be3cdab89af231cf7ac56ddeed171a"
+      "sha256": "93154dbbc563d32327590ef79130a263b5be3cdab89af231cf7ac56ddeed171a",
+      "media": {
+        "type": "image",
+        "contentType": "image/webp",
+        "classification": "ILLUSTRATIVE",
+        "approvalStatus": "VLS_ORIGINAL_FOR_WEBSITE",
+        "attribution": "VLS",
+        "license": "VLS 웹사이트 게시용",
+        "scenarioType": "product_explanation",
+        "scene": "VLS 기술 흐름",
+        "step": "perceive",
+        "resolution": [
+          1280,
+          720
+        ]
+      }
     },
     {
       "path": "assets/flow-predict.webp",
       "scope": "SELF_PRODUCED_ILLUSTRATION",
       "bytes": 27640,
-      "sha256": "d3b62f0a6017c33a42753a4e5f087f3cdfc17eb573081e0207a213e47d7798e3"
+      "sha256": "d3b62f0a6017c33a42753a4e5f087f3cdfc17eb573081e0207a213e47d7798e3",
+      "media": {
+        "type": "image",
+        "contentType": "image/webp",
+        "classification": "ILLUSTRATIVE",
+        "approvalStatus": "VLS_ORIGINAL_FOR_WEBSITE",
+        "attribution": "VLS",
+        "license": "VLS 웹사이트 게시용",
+        "scenarioType": "product_explanation",
+        "scene": "VLS 기술 흐름",
+        "step": "predict",
+        "resolution": [
+          1280,
+          720
+        ]
+      }
     },
     {
       "path": "assets/flow-represent.webp",
       "scope": "SELF_PRODUCED_ILLUSTRATION",
       "bytes": 26378,
-      "sha256": "7642dc98d6fd217752f3d4e14eb88a5cde3618c72cf6f3567fc2a248e9ecd106"
+      "sha256": "7642dc98d6fd217752f3d4e14eb88a5cde3618c72cf6f3567fc2a248e9ecd106",
+      "media": {
+        "type": "image",
+        "contentType": "image/webp",
+        "classification": "ILLUSTRATIVE",
+        "approvalStatus": "VLS_ORIGINAL_FOR_WEBSITE",
+        "attribution": "VLS",
+        "license": "VLS 웹사이트 게시용",
+        "scenarioType": "product_explanation",
+        "scene": "VLS 기술 흐름",
+        "step": "represent",
+        "resolution": [
+          1280,
+          720
+        ]
+      }
     },
     {
       "path": "assets/flow-understand.webp",
       "scope": "SELF_PRODUCED_ILLUSTRATION",
       "bytes": 28442,
-      "sha256": "9ba9fce208ceca3eac0933c3219cd33af2472630318554210bdec95cfb82b9e7"
+      "sha256": "9ba9fce208ceca3eac0933c3219cd33af2472630318554210bdec95cfb82b9e7",
+      "media": {
+        "type": "image",
+        "contentType": "image/webp",
+        "classification": "ILLUSTRATIVE",
+        "approvalStatus": "VLS_ORIGINAL_FOR_WEBSITE",
+        "attribution": "VLS",
+        "license": "VLS 웹사이트 게시용",
+        "scenarioType": "product_explanation",
+        "scene": "VLS 기술 흐름",
+        "step": "understand",
+        "resolution": [
+          1280,
+          720
+        ]
+      }
     },
     {
       "path": "assets/graph-example.webp",
       "scope": "SELF_PRODUCED_ILLUSTRATION",
       "bytes": 15086,
-      "sha256": "2c8c30f4ab903af653ab3fc1e978f058d6d153bf2c2e52832b3e4db0541fc2e4"
+      "sha256": "2c8c30f4ab903af653ab3fc1e978f058d6d153bf2c2e52832b3e4db0541fc2e4",
+      "media": {
+        "type": "image",
+        "contentType": "image/webp",
+        "classification": "ILLUSTRATIVE",
+        "approvalStatus": "VLS_ORIGINAL_FOR_WEBSITE",
+        "attribution": "VLS",
+        "license": "VLS 웹사이트 게시용",
+        "scenarioType": "product_explanation",
+        "scene": "시공간 교통관계",
+        "stage": "prediction",
+        "resolution": [
+          950,
+          600
+        ]
+      }
     },
     {
       "path": "assets/road-example.webm",
       "scope": "SELF_PRODUCED_ILLUSTRATION",
       "bytes": 2002383,
-      "sha256": "eade43361df7132581fac71160fc42b42f42a4606ba3d6a23e8218fb6a24fafe"
+      "sha256": "eade43361df7132581fac71160fc42b42f42a4606ba3d6a23e8218fb6a24fafe",
+      "media": {
+        "type": "video",
+        "contentType": "video/webm",
+        "classification": "ILLUSTRATIVE",
+        "approvalStatus": "VLS_ORIGINAL_FOR_WEBSITE",
+        "attribution": "VLS",
+        "license": "VLS 웹사이트 게시용",
+        "scenarioType": "product_explanation",
+        "scene": "도로 위 미래 교통",
+        "stages": [
+          "intelligence"
+        ],
+        "resolution": [
+          1280,
+          720
+        ],
+        "durationSeconds": 9.978227
+      }
     },
     {
       "path": "assets/road-example.webp",
       "scope": "SELF_PRODUCED_ILLUSTRATION",
       "bytes": 31064,
-      "sha256": "86158c2a433dea4326038d787b23e2a22a9b481de59f6ae266eaff90334a731b"
+      "sha256": "86158c2a433dea4326038d787b23e2a22a9b481de59f6ae266eaff90334a731b",
+      "media": {
+        "type": "image",
+        "contentType": "image/webp",
+        "classification": "ILLUSTRATIVE",
+        "approvalStatus": "VLS_ORIGINAL_FOR_WEBSITE",
+        "attribution": "VLS",
+        "license": "VLS 웹사이트 게시용",
+        "scenarioType": "product_explanation",
+        "scene": "도로 위 미래 교통",
+        "stage": "intelligence",
+        "resolution": [
+          1280,
+          720
+        ]
+      }
     },
     {
       "path": "assets/site.css",
       "scope": "PUBLIC_SITE",
-      "bytes": 20372,
-      "sha256": "d8548b80bc7730abaa97cfded3811936d7223d50b13729f021a9844f5fd6822a"
+      "bytes": 26522,
+      "sha256": "b606095262839472b6897401130daf5521c3779baef0a90cfd963e8b2c93c8a9"
     },
     {
       "path": "assets/site.js",
       "scope": "PUBLIC_SITE",
-      "bytes": 3610,
-      "sha256": "d498b008edcff6358961e903915c26e37ad76799f4d1c0f5e7f1541ca700f24f"
+      "bytes": 14197,
+      "sha256": "8a3d1d40e7a14e89d5dfb3f992c6f76e4f75c579302510a39f3d4611ef3fc95f"
     },
     {
       "path": "assets/visualization.mjs",
       "scope": "PUBLIC_SITE",
-      "bytes": 9958,
-      "sha256": "75ca3e8f33a153b462c72f7828141a49906f17a4063ed884e71797c33eb45791"
+      "bytes": 17145,
+      "sha256": "7c7f4255cbe7cfd24c57fed391d1f165ac5147e20c7a3e5e33c59513fb6037b7"
     },
     {
       "path": "data/illustration.json",
       "scope": "SELF_PRODUCED_ILLUSTRATION",
-      "bytes": 1864,
-      "sha256": "6f7426d9a35639f7226368b2f8f4bc9cfb87e8560cf6b6e8b6c7de94eb0b2f6b"
+      "bytes": 21263,
+      "sha256": "96c86b32fafae3ce26a5663d2684d008eea18ecb70b14c4967f051b3ba293e22",
+      "media": {
+        "type": "data",
+        "contentType": "application/json",
+        "classification": "ILLUSTRATIVE",
+        "approvalStatus": "VLS_ORIGINAL_FOR_WEBSITE",
+        "attribution": "VLS",
+        "license": "VLS 웹사이트 게시용",
+        "scene": "공개 Studio 사용 예시",
+        "scenarioType": "product_explanation",
+        "stages": [
+          "original",
+          "prediction",
+          "intelligence"
+        ]
+      }
     },
     {
       "path": "experience/index.html",
       "scope": "PUBLIC_SITE",
-      "bytes": 4696,
-      "sha256": "833ba51f3e2ef062137ea79895e313cd38bcc30cf8ca496fc97f9c1cc940173a"
+      "bytes": 7246,
+      "sha256": "c978125f4260b134ee3255edd86a6ba34e31ad932aa7ce011bc6635ed995e6ae"
     },
     {
       "path": "index.html",
       "scope": "PUBLIC_SITE",
-      "bytes": 4211,
-      "sha256": "94db2456040e4921a6809c9187b1b332d99af63f7c875f7872b849574dd17af8"
+      "bytes": 4336,
+      "sha256": "76d91cace3dcd3cf2075687a79965c3df0f16d5374672387ce46b19fb383cdfb"
     },
     {
       "path": "presentation/index.html",
       "scope": "PUBLIC_SITE",
       "bytes": 704,
-      "sha256": "46db5a677d358794be1a176ce3bf0d0f83afef280d5b7f67a456ee3f659ecb09"
+      "sha256": "63b316b425ff0884b3666accccd0980f31cc9b41e0847567ce40a7b09df50f21"
     },
     {
       "path": "research/index.html",
       "scope": "PUBLIC_SITE",
-      "bytes": 6067,
-      "sha256": "2a979f42faa573730bfa27d17f0097bd3d5048eb6e0e025e75d1b5d1d9f590f0"
+      "bytes": 7197,
+      "sha256": "621072ff77b6f089d87d86f108d9a986045553c9dc7d275112709f24160eebe9"
     },
     {
-      "path": "studio/assets/BottomSheet-67t02hZj.js",
+      "path": "studio/assets/BottomSheet-C0OIbv0p.js",
       "scope": "PUBLIC_SITE",
       "bytes": 96064,
-      "sha256": "1abe5e54d16a093d64551eda42bc387dbe3803003e60ac983d5535ac8d0c6b23"
+      "sha256": "e84ea597f857dcae4ee12eac8a8b42923657d51910e6becd8fc536d3adfcf5e6"
     },
     {
-      "path": "studio/assets/SwipeActionsLayer-B1Q7GTOE.js",
+      "path": "studio/assets/SwipeActionsLayer-BKpvSZ6N.js",
       "scope": "PUBLIC_SITE",
       "bytes": 95115,
-      "sha256": "387690c007370850e7afc863137af1171721a63593f2b3db8fc5d83670db12bb"
+      "sha256": "a3acd2828666095f0330350b76d8274a3db493b224f75d7e97c6a267b03d691c"
     },
     {
-      "path": "studio/assets/Tooltip-CSoEmfie.js",
+      "path": "studio/assets/Tooltip-C-RvZAKu.js",
       "scope": "PUBLIC_SITE",
       "bytes": 2285,
-      "sha256": "59b44589f82a11a5ce50ceaf2cf04d5dfd9643e26c4ad5b0e00fb2cccd6bc56f"
+      "sha256": "89f0b5b2562c8ced6a76c66f04b28c4ed534098e21351227d6703ae40ac1769b"
     },
     {
       "path": "studio/assets/figtree-latin-400-normal-g7Dtegnw.woff2",
@@ -178,22 +379,22 @@
       "sha256": "b3252ef48dfbfc51b2e7eecb4de8414dec694c4c83a16ef7afd319796235ef72"
     },
     {
-      "path": "studio/assets/index-CFZgzUgE.js",
+      "path": "studio/assets/index-B7fc4U21.js",
       "scope": "PUBLIC_SITE",
-      "bytes": 679741,
-      "sha256": "db43b1913db8a27f299c20ea37b6af95121b92c01f931afb5dce5910e1bf1845"
+      "bytes": 687854,
+      "sha256": "a92d5891c7df9892fc1ac5fd8fbcfa4b9d007b0d2d97f7aa998fc91e66f11c03"
     },
     {
-      "path": "studio/assets/index-CTCwpQlp.css",
+      "path": "studio/assets/index-BFMfApcn.css",
       "scope": "PUBLIC_SITE",
-      "bytes": 356569,
-      "sha256": "dd7179f33b5bb0c6fbe1b0e70b0d2f7e9b986d8a998216c25ffd92861503add9"
+      "bytes": 359776,
+      "sha256": "97e3b74edba7f1fc1dbae9cfa0cbb877ca756e73e3f5df79874b48a908111301"
     },
     {
-      "path": "studio/assets/resolveSnapPoint-BshH8gSk.js",
+      "path": "studio/assets/resolveSnapPoint-CubbS2ao.js",
       "scope": "PUBLIC_SITE",
       "bytes": 49719,
-      "sha256": "e6811b677667f989b797ab462d7573941f6194e274aea92a168ca0dfb46ce4a6"
+      "sha256": "78b3d3475b9c2ae131edf3a0ffd329d443fec86e744c460dc07366f5d723de5c"
     },
     {
       "path": "studio/assets/rolldown-runtime-Dl_DZoUm.js",
@@ -208,16 +409,16 @@
       "sha256": "132d09abee4351ca759cb8e3479c86a4c354cbad5f3f2cefdf757cc9367fdd66"
     },
     {
-      "path": "studio/assets/scene-replay-DrV1GWE3.js",
+      "path": "studio/assets/scene-replay-DSfGu5Lp.js",
       "scope": "PUBLIC_SITE",
       "bytes": 20212,
-      "sha256": "ccd5cacaa0e84a8f29c7b9921d7a10c56838f94782e71a50bc619013281b2d6e"
+      "sha256": "648c88499afc7056117440c6ba5b903b2498c50422fa5e3a614d79764b5fe34f"
     },
     {
       "path": "studio/data/PUBLIC_DATA_APPROVAL_MANIFEST.json",
       "scope": "PUBLIC_SITE",
-      "bytes": 35,
-      "sha256": "31c3f8fe93fa54309b6126c4f08afc2c9877b8c89456bf37eb8433aa4cebe33f"
+      "bytes": 406,
+      "sha256": "dca8808d2bf7e2d0ccbd9cc2270d40b1a043f914ab7b23b88ebe01dd7bb22e09"
     },
     {
       "path": "studio/data/PUBLIC_REPLAY_MANIFEST.json",
@@ -241,13 +442,13 @@
       "path": "studio/index.html",
       "scope": "PUBLIC_SITE",
       "bytes": 706,
-      "sha256": "04374d0ad3ab1785ac942da2f421e728fcf93d4acb6e5459f6967812bf0e02de"
+      "sha256": "755e5780cb26e7f03ebac66b71a76b0d562fe87f2f7a8c56a41706c08878c96e"
     },
     {
       "path": "technology/index.html",
       "scope": "PUBLIC_SITE",
-      "bytes": 7239,
-      "sha256": "10a806cc654c0245e17023b3929d2567949f7d90d9c0d97985d94c19a6e1cda0"
+      "bytes": 9147,
+      "sha256": "89acd3b7f97e5d62902329e2cd7e7c107ba3ecf8b20bb887acc2fcb2dec74fc4"
     }
   ]
 }
