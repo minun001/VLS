@@ -42,6 +42,7 @@ img { height: auto; }
 .skip:focus { position: fixed; z-index: 10; top: 8px; left: 8px; padding: 8px 14px; background: #fff; color: #111; }
 .site-header { border-bottom: 1px solid var(--rule); }
 .site-bar { min-height: calc(var(--nav-height) - 1px); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 20px; }
+.site-bar::after { content: ''; }
 .wordmark { display: inline-flex; justify-self: start; align-items: center; gap: 8px; width: fit-content; font-size: 26px; font-weight: 750; letter-spacing: -.085em; line-height: 1; }
 .wordmark-sign { display: inline-block; width: 15px; height: 14px; border-inline: 2px solid currentColor; transform: skewX(-27deg); }
 .site-nav { display: flex; align-items: center; gap: clamp(20px, 3.5vw, 58px); }
@@ -404,3 +405,23 @@ img { height: auto; }
 .research-media .story-figure { grid-column: 2; grid-row: 1 / span 2; }
 .research-media > .text-link { grid-column: 1; }
 @media (max-width: 740px) { .research-media { grid-template-columns: minmax(0, 1fr); } .research-media .story-figure { grid-column: 1; grid-row: auto; } }
+
+.experience-lead { padding-block: clamp(36px, 6vw, 94px) clamp(24px, 3.6vw, 48px); }
+.experience-lead h1 { font-size: clamp(3.15rem, 7.3vw, 7.25rem); }
+.experience-lead p { margin-top: 13px; color: #525252; font-size: clamp(1rem, 1.5vw, 1.2rem); }
+.experience-workspace { margin-bottom: clamp(55px, 8vw, 120px); }
+.experience-fallback img { object-fit: cover; }
+.experience-fallback figcaption { margin-top: 6px; font-size: .88rem; color: #575757; }
+.technology-comparison { margin-block: 0 clamp(36px, 6vw, 87px); }
+.stage-previews { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 2vw, 26px); }
+.stage-previews figure { min-width: 0; }
+.stage-previews canvas, .stage-previews img { display: block; width: 100%; height: auto; }
+.stage-previews figcaption { display: grid; margin-top: 10px; }
+.stage-previews figcaption strong { font-size: clamp(.93rem, 1.6vw, 1.2rem); }
+.stage-previews figcaption span { color: #555; font-size: .88rem; }
+@media (max-width: 760px) {
+  .site-bar { grid-template-columns: 1fr; padding-block: 12px; gap: 8px; }
+  .site-bar::after { display: none; }
+  .site-nav { justify-content: space-between; gap: 8px; }
+  .stage-previews { grid-template-columns: 1fr; gap: 19px; }
+}

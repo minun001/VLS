@@ -1,55 +1,48 @@
-import React, { lazy, Suspense, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Theme } from '@astryxdesign/core/theme';
-import { neutralTheme } from '@astryxdesign/theme-neutral/built';
-import { Selector } from '@astryxdesign/core/Selector';
-import { Tab, TabList } from '@astryxdesign/core/TabList';
-import '@astryxdesign/theme-neutral/fonts.css';
-import '@astryxdesign/core/reset.css';
-import '@astryxdesign/core/astryx.css';
-import '@astryxdesign/theme-neutral/theme.css';
 import { approvedCatalogue, approvalFile, catalogueFile } from './replay-contract';
 import Illustration from './illustration';
-import './shared-studio.css';
-import './public-studio.css';
 import './vls-public.css';
 
-const studio=new URL(import.meta.env.BASE_URL,location.origin);
-const project=new URL('../',studio);
-const SceneReplay=lazy(()=>import('./scene-replay'));
+const studio = new URL(import.meta.env.BASE_URL, location.origin);
+const project = new URL('../', studio);
+const SceneReplay = lazy(() => import('./scene-replay'));
+const views = ['showcase', 'analysis', 'fullscreen'];
+const viewLabels = ['Showcase', 'Analysis', 'Fullscreen'];
+const mediaOptions = ['interactive', 'still', 'compare', 'film'];
 
-async function staticJson(path,signal) {
-  const target=new URL(path,studio);
-  if(target.origin!==studio.origin||!target.pathname.startsWith(studio.pathname+'data/')) throw new Error();
-  const result=await fetch(target,{signal,credentials:'omit',cache:'no-cache'});
-  if(!result.ok) throw new Error();
+async function staticJson(path, signal) {
+  const target = new URL(path, studio);
+  if (target.origin !== studio.origin || !target.pathname.startsWith(studio.pathname + 'data/')) throw new Error();
+  const result = await fetch(target, { signal, credentials: 'omit', cache: 'no-cache' });
+  if (!result.ok) throw new Error();
   return result.json();
 }
 
 function useReplay() {
-  const [catalogue,setCatalogue]=useState(null);
-  useEffect(()=>{
-    const request=new AbortController();
-    Promise.all([staticJson(catalogueFile,request.signal),staticJson(approvalFile,request.signal)])
-      .then(source=>setCatalogue(approvedCatalogue(...source)))
+  const [catalogue, setCatalogue] = useState(null);
+  useEffect(() => {
+    const request = new AbortController();
+    Promise.all([staticJson(catalogueFile, request.signal), staticJson(approvalFile, request.signal)])
+      .then(source => setCatalogue(approvedCatalogue(...source)))
       .catch(() => {});
-    return ()=>request.abort();
-  },[]);
-  return {catalogue};
+    return () => request.abort();
+  }, []);
+  return catalogue;
 }
 
 function useSceneAssets(scene) {
-  const [result,setResult]=useState(null);
-  useEffect(()=>{
-    if(!scene) return;
-    const request=new AbortController();
-    Promise.all(scene.assets.map(async ({scope,path})=>[
-      scope,path.endsWith('.json')?await staticJson(path,request.signal):path,
-    ])).then(rows=>setResult({scene,data:Object.fromEntries(rows)}))
-      .catch(error=>{if(error.name!=='AbortError') setResult({scene,unavailable:true});});
-    return ()=>request.abort();
-  },[scene]);
-  return result?.scene===scene?result:undefined;
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    if (!scene) return;
+    const request = new AbortController();
+    Promise.all(scene.assets.map(async ({ scope, path }) => [
+      scope, path.endsWith('.json') ? await staticJson(path, request.signal) : path,
+    ])).then(rows => setResult({ scene, data: Object.fromEntries(rows) }))
+      .catch(error => { if (error.name !== 'AbortError') setResult({ scene, unavailable: true }); });
+    return () => request.abort();
+  }, [scene]);
+  return result?.scene === scene ? result : undefined;
 }
 
 function ReplayStatus({ unavailable }) {
@@ -58,81 +51,142 @@ function ReplayStatus({ unavailable }) {
   </p>;
 }
 
+function bookmark(values) {
+  const url = new URL(location.href);
+  for (const [key, value] of Object.entries(values)) {
+    if (value === null) url.searchParams.delete(key);
+    else url.searchParams.set(key, value);
+  }
+  history.replaceState(null, '', url);
+}
+
+function initialMedia(query) {
+  if (mediaOptions.includes(query.get('media'))) return query.get('media');
+  return ['#motion-film', '#research-film'].includes(location.hash) ? 'film' : 'interactive';
+}
+
 function App() {
-  const [bookmark, setBookmark] = useState(location.search);
-  const query = new URLSearchParams(bookmark);
-  const presenting = location.pathname.endsWith('/presentation/') || query.get('mode') === 'presentation';
-  const [selectedTab, setTab] = useState(() => location.hash === '#illustration' || query.has('example') ? 'illustration' :
-    location.hash === '#replay' || query.has('scene') ? 'replay' : null);
-  const [sceneId, setSceneId] = useState(query.get('scene'));
-  const { catalogue: registry } = useReplay();
+  const [initial] = useState(() => new URLSearchParams(location.search));
+  const [kind, setKind] = useState(() => initial.has('scene') || location.hash === '#replay' ? 'replay' : 'illustration');
+  const [view, setView] = useState(() => views.includes(initial.get('view')) ? initial.get('view') : 'showcase');
+  const [media, setMedia] = useState(() => initialMedia(initial));
+  const [sceneId, setSceneId] = useState(initial.get('scene'));
+  const [expanded, setExpanded] = useState(false);
+  const [fallback, setFallback] = useState(false);
+  const shell = useRef(null);
+  const previousView = useRef(view === 'fullscreen' ? 'showcase' : view);
+  const registry = useReplay();
   const scenes = registry?.catalogue.scenes ?? [];
   const scene = scenes.find(item => item.id === sceneId) ?? scenes[0];
-  const tab = scene ? selectedTab ?? 'replay' : 'illustration';
-  const replay = useSceneAssets(tab === 'replay' ? scene : null);
-  const returnPath = new URL(presenting ? 'studio/' : 'presentation/', project);
-  if (tab === 'replay' && scene) {
-    returnPath.searchParams.set('scene', scene.id);
-    returnPath.hash = 'replay';
-  } else {
-    for (const key of ['example', 'stage', 'time']) {
-      if (query.has(key)) returnPath.searchParams.set(key, query.get(key));
-    }
-    returnPath.hash = 'illustration';
+  const replay = useSceneAssets(kind === 'replay' ? scene : null);
+  const showingReplay = Boolean(scene && kind === 'replay');
+  const full = expanded || fallback;
+
+  function chooseMedia(next) {
+    setMedia(next);
+    bookmark({ media: next === 'interactive' ? null : next });
   }
 
   function selectScene(id) {
-    if (!id) return;
-    const url = new URL(location.href);
-    url.searchParams.set('scene', id);
-    url.hash = 'replay';
-    history.replaceState(null, '', url);
-    setBookmark(url.search);
     setSceneId(id);
+    bookmark({ scene: id, time: null });
   }
 
-  function selectTab(value) {
-    if (!value) return;
-    history.replaceState(null, '', '#' + value);
-    setTab(value);
+  function selectKind(next) {
+    setKind(next);
+    const url = new URL(location.href);
+    if (next === 'replay') url.searchParams.set('scene', scene.id);
+    else url.searchParams.delete('scene');
+    for (const key of ['time', 'stage', 'media']) url.searchParams.delete(key);
+    url.hash = 'scenario-explorer';
+    history.replaceState(null, '', url);
+    setMedia('interactive');
   }
 
-  return <Theme theme={neutralTheme} mode="light">
-    <a href="#studio-main" className="skip-link">Studio 본문으로 이동</a>
-    <header className="public-header">
-      <div className="layout public-bar">
-        <a href={project.href} className="public-wordmark" aria-label="VLS 홈"><i aria-hidden="true"/>VLS</a>
-        <nav aria-label="주요 페이지" lang="en"><a href={new URL('technology/', project)}>Technology</a>
-          <a href={new URL('experience/', project)}>Experience</a><a href={new URL('research/', project)}>Research</a></nav>
-        <a className="public-header-link" href={returnPath}>{presenting ? 'Driving Studio ↗' : '발표 모드 ↗'}</a>
+  function showView(next) {
+    setView(next);
+    bookmark({ view: next === 'showcase' ? null : next });
+  }
+
+  async function chooseView(next) {
+    if (next !== 'fullscreen') {
+      previousView.current = next;
+      showView(next);
+      setFallback(false);
+      if (document.fullscreenElement === shell.current) await document.exitFullscreen().catch(() => {});
+      return;
+    }
+    if (full) {
+      await chooseView(previousView.current);
+      return;
+    }
+    if (view !== 'fullscreen') previousView.current = view;
+    showView('fullscreen');
+    if (!shell.current?.requestFullscreen) {
+      setFallback(true);
+      return;
+    }
+    try { await shell.current.requestFullscreen(); }
+    catch { setFallback(true); }
+  }
+
+  useEffect(() => {
+    const onChange = () => {
+      const now = document.fullscreenElement === shell.current;
+      setExpanded(now);
+      if (!now) showView(previousView.current);
+    };
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+
+  useEffect(() => {
+    if (!fallback) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, [fallback]);
+
+  useEffect(() => {
+    function useKeys(event) {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey ||
+          event.target?.matches?.('input,textarea,select,[contenteditable]') ||
+          document.querySelector('dialog[open]')) return;
+      if (event.key === 'Escape' && view === 'fullscreen' && !expanded) {
+        void chooseView(previousView.current);
+      } else if (event.key.toLowerCase() === 'f') {
+        event.preventDefault();
+        void chooseView('fullscreen');
+      }
+    }
+    window.addEventListener('keydown', useKeys);
+    return () => window.removeEventListener('keydown', useKeys);
+  });
+
+  return <div ref={shell} id="experience-session" className={'experience-session' + (fallback ? ' expanded' : '')}
+    data-view={view}>
+    <div className="experience-toolbar">
+      <div className="experience-view-controls" role="group" aria-label="보기 방식" lang="en">
+        {views.map((option, index) => <button type="button" key={option} aria-pressed={view === option}
+          onClick={() => void chooseView(option)}>{option === 'fullscreen' && full ? 'Exit fullscreen' : viewLabels[index]}</button>)}
       </div>
-    </header>
-    <main className={'layout public-main' + (presenting ? ' public-presentation' : '')} id="studio-main" tabIndex={-1}>
-      <div className="public-title">
-        <h1 lang="en">{presenting ? 'Presentation' : 'VLS Driving Studio'}</h1>
-        <p>{presenting ? '원본 장면부터 자차 대응까지, 같은 시각에서 세 단계를 보여줍니다.' :
-          '원본 장면, 미래 교통 관계와 자차 대응을 같은 시각에서 살펴봅니다.'}</p>
-      </div>
-      {scenes.length > 0 && <TabList role="tablist" value={tab} onChange={selectTab} size="md" aria-label="시연 종류">
-        <Tab value="illustration" label="자체 제작 예시" panelId="panel-illustration"/>
-        <Tab value="replay" label="공개 연구 결과" panelId="panel-replay"/>
-      </TabList>}
-      {tab === 'illustration' && <div id="panel-illustration" role={scenes.length ? 'tabpanel' : undefined} aria-label="시각화 예시">
-        <Illustration project={project} presenting={presenting} onBookmark={setBookmark}/>
+      {scenes.length > 0 && <div className="experience-view-controls" role="group" aria-label="자료 출처">
+        <button type="button" onClick={() => selectKind('illustration')} aria-pressed={!showingReplay}>자체 제작 예시</button>
+        <button type="button" onClick={() => selectKind('replay')} aria-pressed={showingReplay}>공개 연구 결과</button>
       </div>}
-      {tab === 'replay' && <div id="panel-replay" role="tabpanel" aria-label="공개 연구 결과">
-        {scenes.length > 1 && <Selector label="공개 연구 장면" value={scene.id}
-          options={scenes.map(item => ({ value: item.id, label: item.label }))} onChange={selectScene}/>}
-        {replay?.data ? <Suspense fallback={<ReplayStatus/>}>
-          <SceneReplay key={scene.id} scene={scene} data={replay.data} approvals={registry.approved} presenting={presenting}/>
-        </Suspense> : <ReplayStatus unavailable={replay?.unavailable}/>}
-      </div>}
-      <footer className="public-footer">
-        <span>공개 Studio · 저장 자료 기반 재생</span>
-        <a href={new URL('research/', project)}>연구 및 공개 범위 ↗</a>
-      </footer>
-    </main>
-  </Theme>;
+    </div>
+    {showingReplay ? <>
+      {scenes.length > 1 && <label className="research-scene-picker"><span>공개 연구 장면</span>
+        <select value={scene.id} onChange={event => selectScene(event.target.value)}>
+          {scenes.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+        </select>
+      </label>}
+      {replay?.data ? <Suspense fallback={<ReplayStatus/>}>
+        <SceneReplay key={scene.id} scene={scene} data={replay.data} approvals={registry.approved}
+          view={view} media={media} onMedia={chooseMedia}/>
+      </Suspense> : <ReplayStatus unavailable={replay?.unavailable}/>}
+    </> : <Illustration project={project} view={view} media={media} onMedia={chooseMedia}/>}
+  </div>;
 }
 
-createRoot(document.getElementById('root')).render(<App/>);
+createRoot(document.getElementById('experience-player')).render(<App/>);

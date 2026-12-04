@@ -125,3 +125,6 @@
   .approved-analysis { grid-template-columns: minmax(0, 1fr); }
   .approved-transport label { order: 1; flex: 1 1 100%; }
 }
+.approved-future-edge { color: #8ed4ff; stroke: #8ed4ff; stroke-dasharray: 6 4; stroke-width: 1.3px; }
+.approved-replay .visual-stages button { color: #343a41; }
+.approved-replay .visual-stages [aria-selected=true] { color: #111820; border-bottom-color: #3f697b; }

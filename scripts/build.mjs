@@ -3,22 +3,13 @@ import { lstat, mkdir, readFile, readdir, realpath, rm, copyFile, writeFile } fr
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { join, relative, resolve, sep } from 'node:path';
+import { illustrationMedia } from '../site/assets/content.mjs';
 
 const repo = await realpath(resolve(import.meta.dirname,'..'));
 const site = join(repo,'site');
 const out = join(repo,'dist');
 const studio = join(repo,'studio-src');
 const stageNames = ['original', 'prediction', 'intelligence'];
-const illustrationMedia = new Map([
-  ['assets/road-example.webp', {scene:'도로 위 미래 교통', stage:'intelligence', resolution:[1280,720]}],
-  ['assets/road-example.webm', {scene:'도로 위 미래 교통', stages:['intelligence'], resolution:[1280,720], durationSeconds:9.978227}],
-  ['assets/graph-example.webp', {scene:'시공간 교통관계', stage:'prediction', resolution:[950,600]}],
-  ['assets/driving-intelligence-example.webp', {scene:'세 단계의 주행 판단', stage:'intelligence', resolution:[1600,900]}],
-  ['assets/driving-intelligence-example.mp4', {scene:'세 단계의 주행 판단', stages:stageNames, resolution:[1600,900], durationSeconds:20.5196}],
-  ...['perceive','represent','predict','understand','decide','explain'].map(step => [
-    'assets/flow-' + step + '.webp', {scene:'VLS 기술 흐름', step, resolution:[1280,720]},
-  ]),
-]);
 
 async function filesUnder(root, directory = root) {
   const paths = [];
@@ -52,7 +43,8 @@ await mkdir(out);
 
 const siteFiles = new Set([
   '.nojekyll','index.html','technology/index.html','experience/index.html','research/index.html',
-  'assets/site.css','assets/site.js','assets/favicon.png','assets/visualization.mjs','data/illustration.json',
+  'assets/site.css','assets/site.js','assets/favicon.png','assets/visualization.mjs','assets/content.mjs',
+  'assets/experience-redirect.js','data/illustration.json',
   ...illustrationMedia.keys(),
 ]);
 for (const name of await filesUnder(site)) {
@@ -75,8 +67,24 @@ run(join(studio,'node_modules/vite/bin/vite.js'),['build']);
 run(join(studio,'verify.mjs'),['--built']);
 await mkdir(join(out,'presentation'));
 const studioHtml=await readFile(join(out,'studio/index.html'),'utf8');
-assert(studioHtml.includes('<title>Driving Studio — VLS</title>'),'Studio 페이지 제목을 확인하세요.');
-await writeFile(join(out,'presentation/index.html'),studioHtml.replace('<title>Driving Studio — VLS</title>','<title>Presentation — VLS</title>'));
+const experienceFile = join(out, 'experience/index.html');
+const experienceHtml = await readFile(experienceFile, 'utf8');
+const bundleAssets = studioHtml.split('\n').filter(line => /<(?:script|link)\b.*\/VLS\/studio\/assets\//.test(line.trim()));
+assert(bundleAssets.some(line => line.includes('<script') && line.includes('type="module"')), 'Experience 실행 모듈 누락');
+assert(experienceHtml.includes('<!-- experience-assets -->'), 'Experience 실행 지점 누락');
+await writeFile(experienceFile, experienceHtml.replace('<!-- experience-assets -->', bundleAssets.join('\n')));
+
+function alias(presentation) {
+  const target = '/VLS/experience/' + (presentation ? '?view=fullscreen' : '') + '#scenario-explorer';
+  return `<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Experience — VLS</title><link rel="canonical" href="https://minun001.github.io/VLS/experience/">
+<script src="/VLS/assets/experience-redirect.js" defer></script></head>
+<body><main><p><a href="${target}">VLS Experience 열기</a></p></main></body></html>
+`;
+}
+await writeFile(join(out,'studio/index.html'),alias(false));
+await writeFile(join(out,'presentation/index.html'),alias(true));
 
 const approval=JSON.parse(await readFile(join(out,'studio/data/PUBLIC_DATA_APPROVAL_MANIFEST.json'),'utf8'));
 const replay=JSON.parse(await readFile(join(out,'studio/data/PUBLIC_REPLAY_MANIFEST.json'),'utf8'));

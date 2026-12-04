@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { elapsedTime, list, point, publicText, vehicleKey, vehicleLabel } from './replay-adapter.js';
+import { ImageTools, VideoMedia } from './experience-controls.jsx';
 
 export function ReplayPanel({ title, detail, className, children }) {
   return <section className={'approved-panel ' + (className ?? '')}>
@@ -44,14 +45,13 @@ function FrontProjection({ projection, mediaPath, mediaKind, size, advisory }) {
 }
 
 export function VideoPanel({ src, path, kind, mediaRef, unavailable, size, projection, advisory }) {
-  const [failed, setFailed] = useState(false);
   const title = kind === 'video' ? '전방 관측 영상' : '연구 소개 영상';
   return <ReplayPanel title={title} detail="승인된 연구 기록">
-    {failed || unavailable ? <p className="approved-empty">영상을 불러올 수 없습니다.</p> :
+    {unavailable ? <p className="approved-empty">영상을 불러올 수 없습니다.</p> :
       <div className="approved-front-media">
-        <video ref={mediaRef} src={src} controls playsInline preload="metadata" aria-label={title}
-          onError={() => setFailed(true)} />
-        <FrontProjection projection={projection} mediaPath={path} mediaKind={kind} size={size} advisory={advisory} />
+        <VideoMedia videoRef={mediaRef} src={src} label={title} overlay={
+          <FrontProjection projection={projection} mediaPath={path} mediaKind={kind} size={size} advisory={advisory}/>
+        }/>
       </div>}
   </ReplayPanel>;
 }
@@ -67,6 +67,7 @@ export function AnchorPanel({ src, path, projection, advisory }) {
           onError={() => setFailed(true)} />
         <FrontProjection projection={projection} mediaPath={path} mediaKind="image" size={size} advisory={advisory} />
       </div>}
+    {!failed && <ImageTools source={() => src} name={path.split('/').at(-1)}/>}
   </ReplayPanel>;
 }
 
@@ -135,16 +136,21 @@ export function Topview({ spatial, observationGraph, predictionGraph, advisory, 
   const points = [...observed.flatMap(row => row.points), ...predicted.flatMap(row => row.points),
     ...coordinates.values(), ...boundaries.flat()].filter(point);
   const edges = sameCoordinateFrame(observation, observationGraph, synchronized) ? relations.filter(row =>
-    coordinates.has(row.ids[0]) && coordinates.has(row.ids[1]) && (row.cited || row.ids.includes('ego'))) : [];
+    coordinates.has(row.ids[0]) && coordinates.has(row.ids[1])) : [];
   const unit = timestampUnits[prediction?.timestamp_unit];
   const futureIndex = prediction && horizon > 0 && Number.isFinite(unit) ? list(prediction.prediction_target_timestamps)
     .findIndex(stamp => Number.isFinite(stamp) &&
       Math.abs(stamp - prediction.observation_timestamp - horizon * unit) <= 0.025 * unit) : -1;
+  const predictedCoordinates = new Map(predicted.filter(row => point(row.points[futureIndex]))
+    .map(row => [row.id, row.points[futureIndex]]));
+  const futureEdges = sameCoordinateFrame(prediction, predictionGraph, synchronized) ? future
+    .filter(row => row.ids.every(id => predictedCoordinates.has(id))) : [];
   const maneuvers = list(prediction?.predicted_maneuvers).map(item => ({
     id: vehicleKey(item?.vehicle_id), label: maneuverLabels.get(item?.maneuver),
   })).filter(item => item.id && item.label);
   return <ReplayPanel title="시공간 교통 그래프" detail={points.length > 0 ? '전방·좌측 · model-m' : undefined}>
-    {points.length ? <TrafficPlot {...{ points, coordinates, edges, observed, predicted, boundaries, advisory, futureIndex }} /> :
+    {points.length ? <TrafficPlot {...{ points, coordinates, edges, observed, predicted, boundaries, advisory, futureIndex,
+      futureEdges, predictedCoordinates }} /> :
       <p className="approved-empty">이 장면에는 비교 가능한 공개 좌표가 없습니다.</p>}
     {horizon > 0 && points.length > 0 && futureIndex < 0 &&
       <p className="approved-note">+{horizon}초의 공개 예측 좌표가 없습니다.</p>}
@@ -166,7 +172,8 @@ function RelationList({ title, rows }) {
   </section>;
 }
 
-function TrafficPlot({ points, coordinates, edges, observed, predicted, boundaries, advisory, futureIndex }) {
+function TrafficPlot({ points, coordinates, edges, observed, predicted, boundaries, advisory, futureIndex,
+  futureEdges, predictedCoordinates }) {
   const width = 560, height = 355, pad = 35;
   const f = points.map(([forward]) => forward);
   const l = points.map(([, left]) => left);
@@ -202,6 +209,12 @@ function TrafficPlot({ points, coordinates, edges, observed, predicted, boundari
           <title>{ids.map(vehicleLabel).join(' ↔ ')} · {label}</title>
         </line>;
       })}
+      {futureEdges.map(({ ids, label }, index) => {
+        const [[x1, y1], [x2, y2]] = ids.map(id => map(predictedCoordinates.get(id)));
+        return <line key={index} className="approved-future-edge" {...{ x1, y1, x2, y2 }}>
+          <title>{ids.map(vehicleLabel).join(' ↔ ')} · {label}</title>
+        </line>;
+      })}
       {[...coordinates].map(([id, value]) => {
         const [x, y] = map(value);
         return <g key={id} className={advisory?.vehicle === id ? 'approved-advised' : id === 'ego' ? 'approved-ego' : 'approved-observed'}>
@@ -211,6 +224,7 @@ function TrafficPlot({ points, coordinates, edges, observed, predicted, boundari
     </svg>
     <div className="approved-legend" aria-label="범례"><span className="approved-observed">관측 궤적</span>
       {predicted.length > 0 && <span className="approved-future">예측 궤적</span>}
+      {futureEdges.length > 0 && <span className="approved-future-edge">예측 관계</span>}
       {edges.some(edge => !edge.cited) && <span className="approved-edge">관측 관계</span>}
       {edges.some(edge => edge.cited) && <span className="approved-cited">판단에 사용된 관계</span>}
     </div>

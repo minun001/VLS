@@ -1,4 +1,5 @@
-export const scopes = ['observation_video', 'demonstration_video', 'anchor_image', 'tracks',
+export const scopes = ['observation_video', 'demonstration_video', 'anchor_image',
+  'stage_original_image', 'stage_prediction_image', 'stage_intelligence_image', 'tracks',
   'observation_tkg', 'prediction_tkg', 'future_prediction', 'ego_paths', 'vlm_results', 'timeline'] as const;
 export const categories = ['continuous', 'interaction', 'maneuver', 'advisory', 'uncertainty'] as const;
 
@@ -10,6 +11,7 @@ export type Scene = {
   category?: typeof categories[number];
   fps?: number;
   reference_seconds?: number;
+  actual_model_generated?: boolean;
   assets: Asset[];
 };
 export type Catalogue = { version: 1; scenes: Scene[] };
@@ -54,6 +56,7 @@ export function approvedCatalogue(catalogue: Catalogue, manifest: ApprovalManife
     check(scene.category === undefined || categories.includes(scene.category), '지원되지 않는 공개 장면 종류');
     check(scene.fps === undefined || (Number.isFinite(scene.fps) && scene.fps > 0), '재생 프레임 속도 오류');
     check(scene.reference_seconds === undefined || (Number.isFinite(scene.reference_seconds) && scene.reference_seconds >= 0), '기준 재생 시각 오류');
+    check(scene.actual_model_generated === undefined || typeof scene.actual_model_generated === 'boolean', '모델 생성 여부 값 오류');
     check(Array.isArray(scene.assets) && scene.assets.length > 0, '공개 장면에 승인 자료가 없습니다.');
     sceneIds.add(scene.id);
     const seen = new Set<Scope>();
@@ -65,6 +68,9 @@ export function approvedCatalogue(catalogue: Catalogue, manifest: ApprovalManife
     }
     if (seen.has('observation_video')) check(scene.fps, '관측 영상에는 확인한 프레임 속도가 필요합니다.');
     if (seen.has('timeline')) check(seen.has('observation_video'), '재생 시각과 연결된 관측 영상이 필요합니다.');
+    if (['stage_original_image', 'stage_prediction_image', 'stage_intelligence_image'].some(scope => seen.has(scope as Scope))) {
+      check(Number.isFinite(scene.reference_seconds), '세 단계 이미지에는 동일 장면의 기준 시각이 필요합니다.');
+    }
   }
   check(usedFiles.size === approved.size, 'Replay에서 참조하지 않는 공개 자료가 있습니다.');
   return { catalogue, approved };

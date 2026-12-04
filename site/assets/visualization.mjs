@@ -8,7 +8,7 @@ const H = 540;
 export const comparisonStages = [
   { id: 'original', label: 'Original', description: '설명용 전방 영상' },
   { id: 'prediction', label: 'Prediction', description: '차량 추적, 교통 관계와 미래 예측' },
-  { id: 'intelligence', label: 'VLS Intelligence', description: '교통 예측에 더해진 자차 대응과 조건' },
+  { id: 'intelligence', label: 'Full VLS', description: '교통 예측에 더해진 자차 대응과 조건' },
 ];
 
 export const layerOptions = [
@@ -283,7 +283,7 @@ function trafficEdges(ctx, record, point, ego, options) {
   if (future && (graphMode === 'all' || graphMode === 'prediction' || evidence)) {
     for (const pair of record.relations.vehiclePairs) {
       if (evidence && !pair.includes(focus)) continue;
-      line(ctx, paths(true, pair), evidence ? '#f6cb77b9' : '#c6a5eecf', evidence ? 1.7 : 1.35, [6, 4]);
+      line(ctx, paths(true, pair), evidence ? '#f6cb77b9' : '#8ed4ffcf', evidence ? 1.7 : 1.35, [6, 4]);
     }
   }
 }
