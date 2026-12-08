@@ -12,6 +12,9 @@ export type Scene = {
   fps?: number;
   reference_seconds?: number;
   actual_model_generated?: boolean;
+  comparison_layout?: 'perception_grid';
+  comparison_first_frame?: number;
+  comparison_roi_frames?: { vehicle_count: number; selected_graph: boolean }[];
   assets: Asset[];
 };
 export type Catalogue = { version: 1; scenes: Scene[] };
@@ -68,6 +71,20 @@ export function approvedCatalogue(catalogue: Catalogue, manifest: ApprovalManife
     }
     if (seen.has('observation_video') || seen.has('frame_comparison_video')) {
       check(scene.fps, '관측 영상과 프레임 비교 영상에는 확인한 프레임 속도가 필요합니다.');
+    }
+    if (scene.comparison_layout !== undefined) {
+      check(scene.comparison_layout === 'perception_grid' && seen.has('frame_comparison_video'), '비교 영상 배치를 확인할 수 없습니다.');
+    }
+    if (scene.comparison_first_frame !== undefined) {
+      check(seen.has('frame_comparison_video') && Number.isSafeInteger(scene.comparison_first_frame) &&
+        scene.comparison_first_frame >= 0, '비교 영상의 원본 시작 프레임을 확인할 수 없습니다.');
+    }
+    if (scene.comparison_roi_frames !== undefined) {
+      check(scene.comparison_layout === 'perception_grid' &&
+        Array.isArray(scene.comparison_roi_frames) && scene.comparison_roi_frames.length > 0 &&
+        scene.comparison_roi_frames.every(frame => frame && Number.isSafeInteger(frame.vehicle_count) &&
+          frame.vehicle_count >= 0 && typeof frame.selected_graph === 'boolean' &&
+          (!frame.selected_graph || frame.vehicle_count > 0)), '프레임별 ROI 확인 기록이 일치하지 않습니다.');
     }
     if (seen.has('timeline')) check(seen.has('observation_video'), '재생 시각과 연결된 관측 영상이 필요합니다.');
     if (['stage_original_image', 'stage_prediction_image', 'stage_intelligence_image'].some(scope => seen.has(scope as Scope))) {

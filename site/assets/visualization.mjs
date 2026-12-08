@@ -4,6 +4,7 @@ const colors = {
 };
 const W = 1280;
 const H = 540;
+const replayActorColors = ['#e6abfc', '#ffc985', '#75e2c7'];
 
 export const comparisonStages = [
   { id: 'original', label: 'Original', description: '설명용 전방 영상' },
@@ -46,6 +47,12 @@ export function illustrationScenes(source) {
   return scenes;
 }
 
+export function scenarioManeuver(actor) {
+  const lane = x => x < -1.72 ? -1 : x > 1.72 ? 1 : 0;
+  const change = lane(actor.path.at(-1).x) - lane(actor.x);
+  return change < 0 ? 'LLC' : change > 0 ? 'RLC' : 'LK';
+}
+
 function position(actor, time) {
   const points = actor.history;
   const next = points.findIndex(point => point.t >= time);
@@ -60,8 +67,8 @@ export function frameAt(scene, index, { trackHistory = false } = {}) {
   const time = index / scene.fps;
   const event = scene.events.findLast(item => item.t <= time) ?? scene.events[0];
   const relations = scene.relations ?? { ego: scene.actors.map(actor => actor.id), vehiclePairs: [] };
-  const actors = scene.actors.map(actor => ({
-    id: actor.id, name: actor.name, ...position(actor, time),
+  const actors = scene.actors.map((actor, index) => ({
+    id: actor.id, name: actor.name, color: replayActorColors[index % replayActorColors.length], ...position(actor, time),
     path: Array.from({ length: 51 }, (_, sample) => position(actor, time + sample / 10)),
     ...(trackHistory && { history: samplePoints(Math.max(0, time - 1.2), time, 10)
       .map(at => position(actor, at)) }),
@@ -242,7 +249,7 @@ function depthColor(distance) {
   return depthBands.findLast(([start]) => distance >= start)?.[1] ?? depthBands[0][1];
 }
 
-function paintVehicle(ctx, record, actor, tracking, focused, representation) {
+function paintVehicle(ctx, record, actor, tracking, focused, representation, showActorLabels) {
   const [x, y] = projection(record, actor.x, actor.z);
   const w = 1540 / (actor.z + 9);
   const h = w * .54;
@@ -269,11 +276,11 @@ function paintVehicle(ctx, record, actor, tracking, focused, representation) {
   ctx.strokeStyle = color;
   ctx.lineWidth = focused ? 2 : 1;
   ctx.strokeRect(x - w * .64, y - h - 6, w * 1.28, h + 10);
-  label(ctx, actor.id, x + 4, y - h - 11, color, focused ? 17 : 14);
+  if (showActorLabels) label(ctx, actor.id, x + 4, y - h - 11, color, focused ? 17 : 14);
 }
 
 function trafficEdges(ctx, record, point, ego, options) {
-  const { future, focus, graphMode, horizon } = options;
+  const { future, focus, graphMode, horizon, widthScale = 1 } = options;
   const actorById = new Map(record.actors.map(actor => [actor.id, actor]));
   const observation = graphMode === 'all' || graphMode === 'observation';
   const evidence = graphMode === 'evidence';
@@ -284,20 +291,26 @@ function trafficEdges(ctx, record, point, ego, options) {
   if (observation || graphMode === 'ego' || evidence) {
     for (const id of record.relations.ego) {
       if (evidence && id !== focus) continue;
-      line(ctx, [ego, ...paths(false, [id])], id === focus && evidence ? colors.advisory : '#8ed4ff8a',
-        id === focus && evidence ? 2.2 : 1.15);
+      const target = paths(false, [id]);
+      if (target.length !== 1) continue;
+      line(ctx, [ego, target[0]], id === focus && evidence ? colors.advisory : '#8ed4ff8a',
+        (id === focus && evidence ? 2.2 : 1.15) * widthScale);
     }
   }
   if (observation || evidence) {
     for (const pair of record.relations.vehiclePairs) {
       if (evidence && !pair.includes(focus)) continue;
-      line(ctx, paths(false, pair), evidence ? '#f6cb77b9' : '#61d4c6b0', evidence ? 1.6 : 1.1, [4, 3]);
+      const endpoints = paths(false, pair);
+      if (endpoints.length === 2) line(ctx, endpoints, evidence ? '#f6cb77b9' : '#61d4c6b0',
+        (evidence ? 1.6 : 1.1) * widthScale, [4 * widthScale, 3 * widthScale]);
     }
   }
   if (future && (graphMode === 'all' || graphMode === 'prediction' || evidence)) {
     for (const pair of record.relations.vehiclePairs) {
       if (evidence && !pair.includes(focus)) continue;
-      line(ctx, paths(true, pair), evidence ? '#f6cb77b9' : '#8ed4ffcf', evidence ? 1.7 : 1.35, [6, 4]);
+      const endpoints = paths(true, pair);
+      if (endpoints.length === 2) line(ctx, endpoints, evidence ? '#f6cb77b9' : '#8ed4ffcf',
+        (evidence ? 1.7 : 1.35) * widthScale, [6 * widthScale, 4 * widthScale]);
     }
   }
 }
@@ -341,11 +354,11 @@ function paintSpatialLayer(ctx, record, layer, roi) {
   }
 }
 
-export function drawRoad(canvas, record, { layer = 'intelligence', graphMode = 'all', horizon = 3, showHorizons = false } = {}) {
+export function drawRoad(canvas, record, { layer = 'intelligence', graphMode = 'all', horizon = 3, showHorizons = false, showActorLabels = true, cameraEvidenceOnly = false } = {}) {
   const ctx = canvas.getContext('2d');
   const tracking = !['original', 'segmentation', 'roi', 'lanes', 'depth'].includes(layer);
-  const relations = ['spatial', 'prediction', 'evidence', 'intelligence'].includes(layer);
-  const future = ['forecast', 'prediction', 'evidence', 'intelligence'].includes(layer);
+  const relations = ['spatial', 'prediction', 'evidence', 'intelligence'].includes(layer) && (!cameraEvidenceOnly || layer !== 'intelligence');
+  const future = !cameraEvidenceOnly && ['forecast', 'prediction', 'evidence', 'intelligence'].includes(layer);
   const focus = ['forecast', 'evidence', 'intelligence'].includes(layer) ? record.event.target : null;
   ctx.save();
   ctx.scale(canvas.width / W, canvas.height / H);
@@ -388,31 +401,52 @@ export function drawRoad(canvas, record, { layer = 'intelligence', graphMode = '
     trafficEdges(ctx, record, point, ego, { future, focus, graphMode, horizon });
     for (const actor of record.actors) circle(ctx, point(actor), 2.7, actor.id === focus ? colors.advisory : colors.ego);
     circle(ctx, ego, 4, '#152635', colors.ego);
-    label(ctx, 'EGO', ego[0] + 11, ego[1] + 4, colors.ego, 12);
+    label(ctx, 'Ego', ego[0] + 11, ego[1] + 4, colors.ego, 12);
   }
-  if (layer === 'intelligence') paintAdvisory(ctx, record);
+  if (layer === 'intelligence' && (!cameraEvidenceOnly || record.event.lateral !== 'ABSTAIN')) paintAdvisory(ctx, record);
   ctx.restore();
   for (const actor of [...record.actors].sort((a, b) => b.z - a.z)) {
-    paintVehicle(ctx, record, actor, tracking, actor.id === focus, layer);
+    paintVehicle(ctx, record, actor, tracking, actor.id === focus, layer, showActorLabels);
   }
   label(ctx, 'ILLUSTRATIVE SCENARIO', 32, 38, '#f2f5f7', 14);
   ctx.restore();
 }
 
-export function drawGraph(canvas, record, { layer = 'intelligence', graphMode = 'all', horizon = 3 } = {}) {
+export function drawGraph(canvas, record, { layer = 'intelligence', graphMode = 'all', horizon = 3, showActorLabels = true, focusHorizon = false, maxForward = 90 } = {}) {
   const ctx = canvas.getContext('2d');
   const w = canvas.width;
   const h = canvas.height;
-  const future = layer === 'prediction' || layer === 'intelligence';
-  const point = ({ x, z }) => [w * .5 + x * w * .075, h * .84 - z * h * .00825];
+  const future = ['forecast', 'prediction', 'intelligence'].includes(layer);
+  const point = ({ x, z }) => [w * .5 + x * w * .075, h * .84 - z / maxForward * h * .7425];
   ctx.fillStyle = '#101820';
   ctx.fillRect(0, 0, w, h);
-  for (let z = 0; z <= 90; z += 10) line(ctx, [point({ x: -5, z }), point({ x: 5, z })], '#2d3944');
+  for (let z = 0; z <= maxForward; z += 10) line(ctx, [point({ x: -5, z }), point({ x: 5, z })], '#2d3944');
   for (const x of [-5, -1.75, 1.75, 5]) {
-    line(ctx, [point({ x, z: 0 }), point({ x, z: 90 })], '#596775', 1, Math.abs(x) === 5 ? [] : [4, 6]);
+    line(ctx, [point({ x, z: 0 }), point({ x, z: maxForward })], '#596775', 1, Math.abs(x) === 5 ? [] : [4, 6]);
   }
   const ego = point({ x: 0, z: 0 });
   const focus = layer === 'intelligence' ? record.event.target : null;
+  if (focusHorizon) {
+    const scale = Math.max(1, w / 480);
+    const sample = Math.round(horizon * 10);
+    label(ctx, '전방 ↑', w * .125, h * .068, colors.muted, 12 * scale);
+    if (future) label(ctx, '+' + horizon + '초', w * .81, h * .068, colors.ink, 12 * scale);
+    if (future) {
+      for (const actor of record.actors) {
+        line(ctx, actor.path.slice(0, sample + 1).map(point), actor.color + 'bd', 1.45 * scale);
+      }
+    }
+    trafficEdges(ctx, record, point, ego, { future, focus, graphMode, horizon, widthScale: scale });
+    for (const actor of record.actors) {
+      const position = future ? actor.path[sample] : actor;
+      circle(ctx, point(position), 3.8 * scale, actor.color, '#101820');
+    }
+    if (!future) {
+      circle(ctx, ego, 3.8 * scale, '#f5f8fa', colors.ego);
+      label(ctx, 'Ego', ego[0] + 8 * scale, ego[1] + 3 * scale, colors.ink, 12 * scale);
+    }
+    return;
+  }
   if (layer !== 'original' && layer !== 'perception') trafficEdges(ctx, record, point, ego, { future, focus, graphMode, horizon });
   for (const actor of record.actors) {
     const current = point(actor);
@@ -428,7 +462,7 @@ export function drawGraph(canvas, record, { layer = 'intelligence', graphMode = 
     ctx.roundRect(current[0] - 7, current[1] - 10, 14, 20, 3);
     ctx.fillStyle = focused ? '#e8bf72' : '#73b6d6';
     ctx.fill();
-    label(ctx, actor.id, current[0] + 12, current[1] + 5, focused ? colors.advisory : colors.ego, 15);
+    if (showActorLabels) label(ctx, actor.id, current[0] + 12, current[1] + 5, focused ? colors.advisory : colors.ego, 15);
   }
   circle(ctx, ego, 7, '#eaf1f6', colors.ego);
   label(ctx, 'EGO', ego[0] + 14, ego[1] + 4, colors.ink, 13);
@@ -436,7 +470,7 @@ export function drawGraph(canvas, record, { layer = 'intelligence', graphMode = 
   label(ctx, 'ILLUSTRATIVE SCENARIO', 22, h - 19, colors.muted, 12);
 }
 
-export function drawInteraction(canvas, record) {
+export function drawInteraction(canvas, record, { showActorLabels = true, horizon = null } = {}) {
   const ctx = canvas.getContext('2d');
   const w = canvas.width;
   const h = canvas.height;
@@ -458,6 +492,9 @@ export function drawInteraction(canvas, record) {
     line(ctx, series.map(coord), color, 2.6, dash);
     for (const p of series) circle(ctx, coord(p), 3.4, color);
   }
+  const selected = forecast.find(sample => sample.offset === horizon);
+  if (selected) circle(ctx, coord(selected), 5.5, colors.forecast, colors.ink);
   for (const i of [-2, 0, 1, 3, 5]) label(ctx, (i > 0 ? '+' : '') + i + ' s', x(i) - 10, h - 17, colors.muted, 13);
-  label(ctx, record.interaction.pair.join(' – ') + '  /  RELATIVE GAP', 24, 24, colors.ink, 15);
+  const title = showActorLabels ? record.interaction.pair.join(' – ') + '  /  RELATIVE GAP' : '차량 간 상대 간격';
+  label(ctx, title, 24, 24, colors.ink, 15);
 }
