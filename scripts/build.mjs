@@ -44,6 +44,7 @@ await mkdir(out);
 const siteFiles = new Set([
   '.nojekyll','index.html','technology/index.html','experience/index.html','research/index.html',
   'assets/site.css','assets/site.js','assets/favicon.png','assets/visualization.mjs','assets/content.mjs',
+  'assets/research-replay.css','assets/research-replay.mjs',
   'assets/experience-redirect.js','data/illustration.json',
   ...illustrationMedia.keys(),
 ]);
@@ -86,8 +87,14 @@ function alias(presentation) {
 await writeFile(join(out,'studio/index.html'),alias(false));
 await writeFile(join(out,'presentation/index.html'),alias(true));
 
-const approval=JSON.parse(await readFile(join(out,'studio/data/PUBLIC_DATA_APPROVAL_MANIFEST.json'),'utf8'));
-const replay=JSON.parse(await readFile(join(out,'studio/data/PUBLIC_REPLAY_MANIFEST.json'),'utf8'));
+// Keep metadata copied by Vite identical across Git checkout line endings.
+const [approval,replay]=await Promise.all(['PUBLIC_DATA_APPROVAL_MANIFEST.json','PUBLIC_REPLAY_MANIFEST.json'].map(async name => {
+  const file=join(out,'studio/data',name);
+  const contents=await readFile(file,'utf8');
+  const normalized=contents.replaceAll('\r\n','\n');
+  if (normalized!==contents) await writeFile(file,normalized,'utf8');
+  return JSON.parse(normalized);
+}));
 const actualByPath=new Map(approval.entries.map(entry=>['studio/'+entry.path,entry]));
 const scenarioByPath=new Map(replay.scenes.flatMap(scene=>scene.assets.map(asset=>['studio/'+asset.path,scene])));
 const mediaType=path=>/\.(?:mp4|webm)$/.test(path)?'video':/\.(?:png|jpg|webp)$/.test(path)?'image':'data';

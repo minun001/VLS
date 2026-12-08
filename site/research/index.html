@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="PREVENTION 전방 RGB, 시공간 교통 그래프, 미래 차량 예측 및 근거 평가를 연결하는 VLS 연구의 범위입니다."><title>Research — VLS</title><link rel="icon" href="/VLS/assets/favicon.png" type="image/png"><link rel="stylesheet" href="/VLS/assets/site.css"><script type="module" src="/VLS/assets/site.js"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="PREVENTION 전방 RGB, 시공간 교통 그래프, 미래 차량 예측 및 근거 평가를 연결하는 VLS 연구의 범위입니다."><title>Research — VLS</title><link rel="icon" href="/VLS/assets/favicon.png" type="image/png"><link rel="stylesheet" href="/VLS/assets/site.css"><link rel="stylesheet" href="/VLS/assets/research-replay.css"><script type="module" src="/VLS/assets/site.js"></script><script type="module" src="/VLS/assets/research-replay.mjs"></script></head>
 <body class="page-research"><a class="skip" href="#main">본문으로 이동</a><header class="site-header"><div class="shell site-bar"><a class="wordmark" href="/VLS/" aria-label="VLS 홈"><span class="wordmark-sign" aria-hidden="true"></span>VLS</a><nav class="site-nav" aria-label="주요 페이지" lang="en"><a href="/VLS/">Overview</a><a href="/VLS/technology/">Technology</a><a href="/VLS/experience/">Experience</a><a href="/VLS/research/" aria-current="page">Research</a></nav></div></header>
 <main id="main">
 <section class="shell intro research-intro">
@@ -18,11 +18,42 @@
   </div>
 </section>
 <section class="shell section" id="representation">
-  <div class="section-head"><h2>영상에서 판단까지</h2><p>관측, 예측, 언어 해석의 출처를 연결합니다.</p></div>
-  <ol class="research-flow" aria-label="VLS 데이터 변환 단계" lang="en">
-    <li>Original RGB</li><li>Traffic Perception</li><li>Spatial Representation</li><li>Observation TKG</li>
-    <li>DTGCA Future Prediction</li><li>Prediction TKG</li><li>Vision-Language Understanding</li><li>Driving Advisory</li>
-  </ol>
+  <div class="section-head"><h2>영상에서 판단까지</h2><p>같은 도로 장면에서 어떤 정보가 추출되고, 그 정보가 예측과 대응에 어떻게 이어지는지 확인합니다.</p></div>
+  <div class="research-replay" data-research-replay>
+    <div class="research-replay-scenes" data-replay-scenes role="group" aria-label="시연 장면" hidden></div>
+    <figure class="research-replay-figure">
+      <div class="research-replay-screen">
+        <img data-replay-poster src="/VLS/assets/flow-perceive.webp" alt="전방 교통을 관측하는 VLS 자체 제작 시연" width="1280" height="720" loading="lazy">
+        <canvas data-replay-road width="1280" height="540" role="img" aria-label="현재 장면의 전방 도로와 선택한 단계 표시" hidden></canvas>
+      </div>
+      <figcaption><span data-replay-source>VLS 자체 제작 시연</span><span data-replay-scenario></span></figcaption>
+    </figure>
+    <div class="research-replay-controls" data-replay-controls hidden>
+      <button type="button" data-replay-play>전체 흐름 재생</button>
+      <label class="research-replay-seek">
+        <span>장면 시각</span>
+        <input data-replay-time type="range" min="0" max="1" step="0.01" value="0">
+      </label>
+      <output data-replay-time-label aria-live="off">0.0초</output>
+    </div>
+    <div class="research-replay-steps" data-replay-steps aria-label="VLS 방법론 단계" hidden></div>
+    <div class="research-replay-caption" data-replay-caption>
+      <div>
+        <p class="research-replay-method" data-replay-method lang="en">Traffic Perception</p>
+        <h3 data-replay-heading>전방 장면에서 교통 정보를 읽습니다</h3>
+        <p data-replay-description>차량 추적과 도로 공간 정보는 관측 TKG에 연결됩니다.</p>
+        <ul class="research-replay-legend" data-replay-legend aria-label="표시 범례" hidden></ul>
+      </div>
+      <details class="research-replay-details" data-replay-details hidden>
+        <summary>근거 보기</summary>
+        <dl data-replay-record></dl>
+        <div class="research-replay-plots" data-replay-plots hidden>
+          <canvas data-replay-graph width="480" height="260" role="img" aria-label="현재 기준 시각으로 재구성한 탑뷰 교통 관계"></canvas>
+          <canvas data-replay-gap width="480" height="260" role="img" aria-label="같은 차량쌍의 관측 구간과 미래 구간 간격 변화"></canvas>
+        </div>
+      </details>
+    </div>
+  </div>
   <div class="research-lines">
     <p><strong>공간 정보</strong><span>Depth는 영상에서 추정한 가시 표면의 깊이입니다. Topview는 차량의 상대 위치와 거리 변화를 표현합니다. 차량쌍 거리는 모델 좌표 단위인 <b>model-m</b>으로 기록합니다.</span></p>
     <p><strong>미래 차량 예측</strong><span>DTGCA는 시계열 관측 특징으로 차량 궤적과 기동을 예측합니다. Prediction TKG는 이 예측과 차량 관계가 나온 시점과 출처를 연결합니다.</span></p>

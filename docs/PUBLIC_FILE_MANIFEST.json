@@ -217,6 +217,18 @@
       }
     },
     {
+      "path": "assets/research-replay.css",
+      "scope": "PUBLIC_SITE",
+      "bytes": 4857,
+      "sha256": "9999255f02ec07ca6602c48dbba7c92f8053eab68621b74c378ab54b7df10cb3"
+    },
+    {
+      "path": "assets/research-replay.mjs",
+      "scope": "PUBLIC_SITE",
+      "bytes": 11583,
+      "sha256": "b136c9d70918dca8115715e93cb38390fda630e1201fc81511d2c2323305fc9c"
+    },
+    {
       "path": "assets/road-example.webm",
       "scope": "SELF_PRODUCED_ILLUSTRATION",
       "bytes": 2002383,
@@ -276,8 +288,8 @@
     {
       "path": "assets/visualization.mjs",
       "scope": "PUBLIC_SITE",
-      "bytes": 17137,
-      "sha256": "e8fcf677d11243f45d0c3ad784fa7f6ad0a119f9e56d30083c5a4abec8421d2f"
+      "bytes": 19625,
+      "sha256": "341fa2711969902963c25df4da9ac3d94ba45da478105102d4403d829caf48ef"
     },
     {
       "path": "data/illustration.json",
@@ -304,7 +316,7 @@
       "path": "experience/index.html",
       "scope": "PUBLIC_SITE",
       "bytes": 2707,
-      "sha256": "64a8474b7a75153988f5eeee0913a0c41a26f994bffb3fbe493f6bb2c1086312"
+      "sha256": "5b26badf77c1eb62834c6694d080cd54b2c566961de3deee61cdb80d5f5d4eed"
     },
     {
       "path": "index.html",
@@ -321,8 +333,8 @@
     {
       "path": "research/index.html",
       "scope": "PUBLIC_SITE",
-      "bytes": 7118,
-      "sha256": "a612b98ae9182894a77b1ded53759cbd53e2262cfbd700db96be818b396a89a7"
+      "bytes": 9314,
+      "sha256": "c3597c61ee85723ead6f577027ddcf151616915adbd36b186bb6af5b3eca928c"
     },
     {
       "path": "studio/assets/index-BxhAn89h.css",
@@ -331,16 +343,16 @@
       "sha256": "cd59e3b42b6562ffebbfe9d10775e4bbe674b13e826ae2a0688c10b070f87a93"
     },
     {
-      "path": "studio/assets/index-CKxhDbMl.js",
+      "path": "studio/assets/index-D3iue1_T.js",
       "scope": "PUBLIC_SITE",
-      "bytes": 228165,
-      "sha256": "21b7bd1b2790e4017a62fdf9408689fd348b2f0d56188f77d624e82b20f7fb2f"
+      "bytes": 229536,
+      "sha256": "55f434100cb8a536944e368cb1542deb94e858908288bc3ca301e47770292bf8"
     },
     {
-      "path": "studio/assets/scene-replay-X1Fmhsl-.js",
+      "path": "studio/assets/scene-replay-RHkoYACc.js",
       "scope": "PUBLIC_SITE",
       "bytes": 22241,
-      "sha256": "8f849106eb465bfce8c6711b1adb91beb6d332dac38de18dbd49619eebebc87a"
+      "sha256": "7f6f6d6a0466394dac211071cb50b356065aec6c6648456b6f27dbd6613f2fa6"
     },
     {
       "path": "studio/assets/scene-replay-ni0ZSOS-.css",

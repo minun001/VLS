@@ -56,13 +56,15 @@ function position(actor, time) {
   return { x: start.x + (end.x - start.x) * weight, z: start.z + (end.z - start.z) * weight };
 }
 
-export function frameAt(scene, index) {
+export function frameAt(scene, index, { trackHistory = false } = {}) {
   const time = index / scene.fps;
   const event = scene.events.findLast(item => item.t <= time) ?? scene.events[0];
   const relations = scene.relations ?? { ego: scene.actors.map(actor => actor.id), vehiclePairs: [] };
   const actors = scene.actors.map(actor => ({
     id: actor.id, name: actor.name, ...position(actor, time),
     path: Array.from({ length: 51 }, (_, sample) => position(actor, time + sample / 10)),
+    ...(trackHistory && { history: samplePoints(Math.max(0, time - 1.2), time, 10)
+      .map(at => position(actor, at)) }),
   }));
   const pair = (relations.vehiclePairs[0] ?? scene.actors.slice(0, 2).map(actor => actor.id))
     .map(id => scene.actors.find(actor => actor.id === id));
@@ -231,7 +233,16 @@ function futureTraffic(ctx, record, actor, focused, showHorizon, sourceOnly) {
   }
 }
 
-function paintVehicle(ctx, record, actor, tracking, focused) {
+const depthBands = [
+  [0, '#f6aa54'], [9, '#e98872'], [16, '#c87d9d'], [26, '#917fc8'],
+  [40, '#677dc6'], [62, '#527fb6'], [90, '#4d91ad'], [123, '#4d91ad'],
+];
+
+function depthColor(distance) {
+  return depthBands.findLast(([start]) => distance >= start)?.[1] ?? depthBands[0][1];
+}
+
+function paintVehicle(ctx, record, actor, tracking, focused, representation) {
   const [x, y] = projection(record, actor.x, actor.z);
   const w = 1540 / (actor.z + 9);
   const h = w * .54;
@@ -243,13 +254,16 @@ function paintVehicle(ctx, record, actor, tracking, focused) {
   const body = actor.id === 'B' ? '#576470' : actor.id === 'C' ? '#a69f94' : '#687c8b';
   shell.addColorStop(0, body);
   shell.addColorStop(1, '#24323e');
-  polygon(ctx, [[x - w * .53, y], [x - w * .54, y - h * .66], [x - w * .36, y - h],
-    [x + w * .36, y - h], [x + w * .55, y - h * .64], [x + w * .55, y]], shell);
+  const bodyShape = [[x - w * .53, y], [x - w * .54, y - h * .66], [x - w * .36, y - h],
+    [x + w * .36, y - h], [x + w * .55, y - h * .64], [x + w * .55, y]];
+  polygon(ctx, bodyShape, shell);
   polygon(ctx, [[x - w * .32, y - h * .9], [x + w * .34, y - h * .9], [x + w * .41, y - h * .61],
     [x - w * .39, y - h * .61]], '#25313b');
   ctx.fillStyle = '#db8179';
   ctx.fillRect(x - w * .50, y - h * .47, w * .20, 2.4);
   ctx.fillRect(x + w * .28, y - h * .47, w * .20, 2.4);
+  if (representation === 'segmentation') polygon(ctx, bodyShape, '#d094ffa9');
+  if (representation === 'depth') polygon(ctx, bodyShape, depthColor(actor.z) + 'ef');
   if (!tracking) return;
   const color = focused ? colors.advisory : colors.ego;
   ctx.strokeStyle = color;
@@ -288,12 +302,51 @@ function trafficEdges(ctx, record, point, ego, options) {
   }
 }
 
+function paintSpatialLayer(ctx, record, layer, roi) {
+  if (layer === 'segmentation') {
+    ctx.fillStyle = '#88bdeb48';
+    ctx.fillRect(0, 0, W, H * .32);
+    ctx.fillStyle = '#b582584d';
+    ctx.fillRect(0, H * .32, W, H * .68);
+    polygon(ctx, roi, '#34b9a9d0');
+  }
+  if (layer === 'roi') {
+    ctx.fillStyle = '#0b141a8c';
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.moveTo(...roi[0]);
+    for (const point of roi.slice(1)) ctx.lineTo(...point);
+    ctx.closePath();
+    ctx.fill('evenodd');
+    polygon(ctx, roi, '#3cdaa06e');
+    line(ctx, [...roi, roi[0]], '#94f5c6', 2.2);
+  }
+  if (layer === 'lanes') {
+    for (const [left, right] of [[-5.35, -1.72], [-1.72, 1.72], [1.72, 5.35]]) {
+      const near = roadEdge(record, left);
+      const far = roadEdge(record, right);
+      polygon(ctx, [...near, ...far.toReversed()], left === -1.72 ? '#f1c55d6b' : '#f1c55d28');
+      line(ctx, near, '#ffdf94ef', 1.8);
+    }
+    line(ctx, roadEdge(record, 5.35), '#ffdf94ef', 1.8);
+  }
+  if (layer === 'depth') {
+    for (let index = depthBands.length - 2; index >= 0; index--) {
+      const [near, color] = depthBands[index];
+      const [far] = depthBands[index + 1];
+      const left = roadEdge(record, -5.35, near, far);
+      const right = roadEdge(record, 5.35, near, far);
+      polygon(ctx, [...left, ...right.toReversed()], color + 'e6');
+    }
+  }
+}
+
 export function drawRoad(canvas, record, { layer = 'intelligence', graphMode = 'all', horizon = 3, showHorizons = false } = {}) {
   const ctx = canvas.getContext('2d');
-  const tracking = layer !== 'original';
-  const relations = ['spatial', 'prediction', 'intelligence'].includes(layer);
-  const future = layer === 'prediction' || layer === 'intelligence';
-  const focus = layer === 'intelligence' ? record.event.target : null;
+  const tracking = !['original', 'segmentation', 'roi', 'lanes', 'depth'].includes(layer);
+  const relations = ['spatial', 'prediction', 'evidence', 'intelligence'].includes(layer);
+  const future = ['forecast', 'prediction', 'evidence', 'intelligence'].includes(layer);
+  const focus = ['forecast', 'evidence', 'intelligence'].includes(layer) ? record.event.target : null;
   ctx.save();
   ctx.scale(canvas.width / W, canvas.height / H);
   skyAndTerrain(ctx, record.environment);
@@ -315,9 +368,17 @@ export function drawRoad(canvas, record, { layer = 'intelligence', graphMode = '
         '#e1e1d9af', Math.max(1, 3.4 - z * .041));
     }
   }
+  paintSpatialLayer(ctx, record, layer, roi);
   ctx.save();
   tracePolygon(ctx, roi);
   ctx.clip();
+  if (layer === 'tracking') {
+    for (const actor of record.actors) {
+      const history = actor.history?.map(({ x, z }) => projection(record, x, z)) ?? [];
+      line(ctx, history, colors.observed, 2.7);
+      for (const point of history) circle(ctx, point, 1.4, colors.observed);
+    }
+  }
   if (future) {
     for (const actor of record.actors) futureTraffic(ctx, record, actor, actor.id === focus, showHorizons, false);
   }
@@ -332,7 +393,7 @@ export function drawRoad(canvas, record, { layer = 'intelligence', graphMode = '
   if (layer === 'intelligence') paintAdvisory(ctx, record);
   ctx.restore();
   for (const actor of [...record.actors].sort((a, b) => b.z - a.z)) {
-    paintVehicle(ctx, record, actor, tracking, actor.id === focus);
+    paintVehicle(ctx, record, actor, tracking, actor.id === focus, layer);
   }
   label(ctx, 'ILLUSTRATIVE SCENARIO', 32, 38, '#f2f5f7', 14);
   ctx.restore();
