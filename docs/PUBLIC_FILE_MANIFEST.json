@@ -225,8 +225,8 @@
     {
       "path": "assets/research-decision.mjs",
       "scope": "PUBLIC_SITE",
-      "bytes": 26659,
-      "sha256": "e6a45fb93dc384e8b226dc54e5b2e779f668f299d8e804634c216953d5bb6b48"
+      "bytes": 26682,
+      "sha256": "dad0e8e015fe3fa5a02110b2619dddb9f83115448d945c9903d5aa4a09ba9f1b"
     },
     {
       "path": "assets/research-replay.css",
@@ -345,8 +345,8 @@
     {
       "path": "research/index.html",
       "scope": "PUBLIC_SITE",
-      "bytes": 15532,
-      "sha256": "c290fac75c7b6ad10060819a1636508b3e0a6b3297dfaa270a9674655e43e796"
+      "bytes": 15536,
+      "sha256": "a41f0af2cd9de232f65ab1ae7a6b2fdbc68025d1820bfb6083890f34480c4e44"
     },
     {
       "path": "studio/assets/index-BxhAn89h.css",

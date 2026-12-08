@@ -311,18 +311,19 @@ function mount(root, record, illustration) {
     const delta = lastTick === null ? 0 : Math.min(now - lastTick, 120);
     lastTick = now;
     const stage = stages[current];
+    const duration = durations[current];
     if (stage.key === 'source' && record) {
       if (video.ended && !video.seeking) show(1, true);
     } else {
       const previous = elapsed;
       elapsed += delta;
-      if (elapsed >= stage.duration) {
+      if (elapsed >= duration) {
         if (current === lastStage) playSource(true, true);
         else show(current + 1, true);
       } else if (stage.key === 'trajectory') {
-        setHorizon(Math.min(5, Math.floor(56 * elapsed / stage.duration) / 10));
+        setHorizon(Math.min(5, Math.floor(56 * elapsed / duration) / 10));
       } else if (stage.key === 'prediction') {
-        setHorizon(futureTimes[Math.min(2, Math.floor(3 * elapsed / stage.duration))]);
+        setHorizon(futureTimes[Math.min(2, Math.floor(3 * elapsed / duration))]);
       } else if (stage.key === 'source' && sourceFrame(previous) !== sourceFrame(elapsed)) {
         draw();
       }
