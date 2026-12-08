@@ -31,7 +31,7 @@ async function json(path) {
   return response.json();
 }
 
-function publicMedia(asset, type) {
+export function publicMedia(asset, type) {
   if (!asset || typeof asset.path !== 'string' ||
       !/^data\/replay\/(?:[\w-]+\/)*[\w-]+\.(?:mp4|webm|webp|jpg|png)$/.test(asset.path)) return;
   if (type === 'image' && !/\.(?:webp|jpg|png)$/.test(asset.path)) return;
@@ -62,7 +62,13 @@ function researchLinks(scenes) {
     const row = document.createElement('li');
     const link = document.createElement('a');
     link.className = 'text-link';
-    link.href = experienceUrl(project, { scene: scene.id, view: 'analysis' });
+    if (asset(scene, 'frame_comparison_video')) {
+      const url = new URL('research/#prevention-compare', project);
+      url.searchParams.set('compare', scene.id);
+      link.href = url.href;
+    } else {
+      link.href = experienceUrl(project, { scene: scene.id, view: 'analysis' });
+    }
     link.textContent = scene.label;
     row.append(link);
     list.append(row);
@@ -100,8 +106,9 @@ if (hero) {
   hero.poster = new URL(media.hero.poster, project);
   hero.querySelector('source').src = new URL(media.hero.video, project);
 }
+export const publicStudyScenes = hero || previews || program ? approvedScenes().catch(() => []) : Promise.resolve([]);
 if (hero || previews || program) {
-  approvedScenes().catch(() => []).then(scenes => {
+  publicStudyScenes.then(scenes => {
     if (hero) {
       const featured = scenes.find(scene => publicMedia(asset(scene, 'anchor_image'), 'image') &&
         publicMedia(asset(scene, 'demonstration_video'), 'video'));

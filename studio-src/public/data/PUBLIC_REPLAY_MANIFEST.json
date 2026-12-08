@@ -1,4 +1,31 @@
 {
   "version": 1,
-  "scenes": []
+  "scenes": [
+    {
+      "id": "prevention-lane-maneuver",
+      "label": "차로 변경 예측 · F4575",
+      "category": "maneuver",
+      "fps": 30,
+      "reference_seconds": 0,
+      "assets": [
+        {
+          "scope": "frame_comparison_video",
+          "path": "data/replay/prevention-lane-maneuver/frame-comparison.mp4"
+        }
+      ]
+    },
+    {
+      "id": "prevention-gap-change",
+      "label": "차량 간격 변화 · F11444",
+      "category": "interaction",
+      "fps": 30,
+      "reference_seconds": 0,
+      "assets": [
+        {
+          "scope": "frame_comparison_video",
+          "path": "data/replay/prevention-gap-change/frame-comparison.mp4"
+        }
+      ]
+    }
+  ]
 }

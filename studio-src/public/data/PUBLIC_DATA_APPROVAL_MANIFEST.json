@@ -10,5 +10,24 @@
     "actualResearchMedia": "APPROVED_ENTRIES_ONLY",
     "illustrativeMedia": "VLS_ORIGINAL_TRACKED_IN_PUBLIC_FILE_MANIFEST"
   },
-  "entries": []
+  "entries": [
+    {
+      "scope": "frame_comparison_video",
+      "path": "data/replay/prevention-lane-maneuver/frame-comparison.mp4",
+      "status": "APPROVED_FOR_INTERNET",
+      "sha256": "ee1c6104baa754b9763405a7d536b5ad2e18cde88f48b767b880ee8d6a52ade4",
+      "license": "CC BY-NC-SA 4.0",
+      "attribution": "The PREVENTION Dataset · INVETT Research Group, Universidad de Alcalá · VLS 시각화 및 비식별 편집",
+      "approvalRef": "https://prevention-dataset.uah.es/ · CC BY-NC-SA 4.0 · 공개 VLS 프레임 비교 제작 요청 (2026-12-08)"
+    },
+    {
+      "scope": "frame_comparison_video",
+      "path": "data/replay/prevention-gap-change/frame-comparison.mp4",
+      "status": "APPROVED_FOR_INTERNET",
+      "sha256": "ebae30cf8e05b9f0203d06df6e9f4dbcd677fc9d0bb79ec965aa95c911f4f66e",
+      "license": "CC BY-NC-SA 4.0",
+      "attribution": "The PREVENTION Dataset · INVETT Research Group, Universidad de Alcalá · VLS 시각화 및 비식별 편집",
+      "approvalRef": "https://prevention-dataset.uah.es/ · CC BY-NC-SA 4.0 · 공개 VLS 프레임 비교 제작 요청 (2026-12-08)"
+    }
+  ]
 }

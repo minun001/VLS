@@ -1,4 +1,4 @@
-export const scopes = ['observation_video', 'demonstration_video', 'anchor_image',
+export const scopes = ['observation_video', 'demonstration_video', 'frame_comparison_video', 'anchor_image',
   'stage_original_image', 'stage_prediction_image', 'stage_intelligence_image', 'tracks',
   'observation_tkg', 'prediction_tkg', 'future_prediction', 'ego_paths', 'vlm_results', 'timeline'] as const;
 export const categories = ['continuous', 'interaction', 'maneuver', 'advisory', 'uncertainty'] as const;
@@ -31,7 +31,7 @@ function validateAsset(asset: Asset) {
   check(asset && scopes.includes(asset.scope), '지원되지 않는 공개 자료 유형');
   check(typeof asset.path === 'string' && /^data\/replay\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(?:json|mp4|webm|jpg|png|webp)$/.test(asset.path), '허용되지 않는 정적 자료 경로');
   const extension = asset.path.split('.').at(-1);
-  const video = asset.scope === 'observation_video' || asset.scope === 'demonstration_video';
+  const video = asset.scope === 'observation_video' || asset.scope === 'demonstration_video' || asset.scope === 'frame_comparison_video';
   const valid = jsonScopes.includes(asset.scope) ? extension === 'json'
     : video ? ['mp4','webm'].includes(extension ?? '')
     : ['jpg','png','webp'].includes(extension ?? '');
@@ -66,7 +66,9 @@ export function approvedCatalogue(catalogue: Catalogue, manifest: ApprovalManife
       usedFiles.add(asset.path);
       seen.add(asset.scope);
     }
-    if (seen.has('observation_video')) check(scene.fps, '관측 영상에는 확인한 프레임 속도가 필요합니다.');
+    if (seen.has('observation_video') || seen.has('frame_comparison_video')) {
+      check(scene.fps, '관측 영상과 프레임 비교 영상에는 확인한 프레임 속도가 필요합니다.');
+    }
     if (seen.has('timeline')) check(seen.has('observation_video'), '재생 시각과 연결된 관측 영상이 필요합니다.');
     if (['stage_original_image', 'stage_prediction_image', 'stage_intelligence_image'].some(scope => seen.has(scope as Scope))) {
       check(Number.isFinite(scene.reference_seconds), '세 단계 이미지에는 동일 장면의 기준 시각이 필요합니다.');
