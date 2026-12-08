@@ -1,4 +1,7 @@
-import { actionLabels, drawGraph, drawInteraction, drawRoad, frameAt, illustrationScenes, scenarioManeuver } from './visualization.mjs';
+import {
+  actionLabels, drawGraph, drawInteraction, drawRoad, egoObservationLegend, egoObservationSummary,
+  frameAt, illustrationScenes, scenarioManeuver,
+} from './visualization.mjs?v=3';
 
 const stages = [
   { label: '원본', layer: 'original', description: '' },
@@ -13,15 +16,15 @@ const stages = [
     legend: [['차선 경계와 차로 후보', '#f1c55d']] },
   { label: '깊이 지도', layer: 'depth', description: '표면 깊이 추정값입니다.',
     legend: [['가까움', '#f6aa54'], ['중간', '#917fc8'], ['멀어짐', '#4d91ad']] },
-  { label: '관측 TKG', layer: 'spatial', topView: true, graphMode: 'observation', description: '같은 시각에 관측한 차량을 연결합니다.',
-    legend: [['Ego–주변 차량', '#8ed4ff'], ['차량쌍 관측 관계', '#61d4c6']] },
+  { label: '관측 TKG', layer: 'spatial', topView: true, graphMode: 'observation', description: '차량 하단 중심을 기준으로 선행차를 구분합니다.',
+    legend: egoObservationLegend },
   { label: '궤적·기동', layer: 'forecast', topView: true, forecast: true, graphMode: 'none',
     description: '끝점은 선택 시각의 위치입니다. 기동은 5초 후 차로를 기준으로 표시합니다.' },
   { label: '예측 TKG', layer: 'prediction', topView: true, forecast: true, graphMode: 'prediction',
     description: '엣지는 선택한 미래 시각의 차량 위치끼리 연결합니다.',
     legend: [['미래 차량쌍 관계', '#8ed4ff']] },
   { label: '언어 해석', layer: 'evidence', graphMode: 'evidence', description: '판단에 인용한 차량과 관계를 강조합니다.',
-    legend: [['해석 근거에 연결된 차량·관계', '#f6cb77']] },
+    legend: [['해석 근거에 연결된 차량·관계', '#f6cb77', 'solid']] },
   { label: 'Ego AR', layer: 'intelligence', description: 'Ego 대응의 조건과 보류 상태를 표시합니다.' },
 ];
 
@@ -68,7 +71,7 @@ function setup(root, catalogue) {
   const moveList = get('moves');
   const recordFields = new Map();
 
-  for (const title of ['기준 장면', '관측 간격', '미래 간격', '대응 조건']) {
+  for (const title of ['기준 장면', '관측 차량쌍 간격', '미래 차량쌍 간격', '대응 조건']) {
     const value = element('dd', '—');
     get('record').append(element('dt', title), value);
     recordFields.set(title, value);
@@ -115,9 +118,10 @@ function setup(root, catalogue) {
     const selection = stage();
     description.textContent = selection.description;
     description.hidden = !selection.description;
-    legend.replaceChildren(...(selection.legend ?? []).map(([label, color]) => {
+    legend.replaceChildren(...(selection.legend ?? []).map(([label, color, stroke]) => {
       const item = element('li', label);
       item.style.setProperty('--legend-color', color);
+      if (stroke) item.dataset.stroke = stroke;
       return item;
     }));
     legend.hidden = !selection.legend;
@@ -145,6 +149,7 @@ function setup(root, catalogue) {
     if (!seeking) seek.value = String(sceneTime);
     const withoutActorLabels = value => value.replace(/(차량|앞차|대상) [A-Z]\b/g, '$1').replaceAll('자차', 'Ego');
     const selection = stage();
+    if (selection.layer === 'spatial') description.textContent = egoObservationSummary(record);
     if (['evidence', 'intelligence'].includes(selection.layer)) description.textContent = withoutActorLabels(record.event.detail);
     if (selection.layer === 'intelligence') {
       const action = record.event.lateral;
@@ -168,8 +173,8 @@ function setup(root, catalogue) {
     const { observation, forecast } = record.interaction;
     const distance = (sample) => sample ? sample.value.toFixed(1) + ' model-m' : '—';
     recordFields.get('기준 장면').textContent = scenes[sceneIndex].label + ' · ' + time;
-    recordFields.get('관측 간격').textContent = distance(observation.at(-1));
-    recordFields.get('미래 간격').textContent = '+' + horizon + '초 · ' + distance(forecast.find(sample => sample.offset === horizon));
+    recordFields.get('관측 차량쌍 간격').textContent = distance(observation.at(-1));
+    recordFields.get('미래 차량쌍 간격').textContent = '+' + horizon + '초 · ' + distance(forecast.find(sample => sample.offset === horizon));
     recordFields.get('대응 조건').textContent = withoutActorLabels(record.event.conditions || record.event.title);
     if (!selection.topView) drawGraph(get('graph'), record, { layer: 'spatial', graphMode: 'observation',
       focusHorizon: true, maxForward: scenes[sceneIndex].maxForward, showActorLabels: false });

@@ -24,7 +24,6 @@ const illustratedDetails = {
   source: '기준 시각까지 한 장면을 재생합니다.',
   roi: '이 장면의 도로 관심 영역입니다.',
   topview: 'ROI 차량의 현재 위치를 위에서 봅니다.',
-  observed: '같은 시각에 있는 Ego와 주변 차량을 연결합니다.',
   trajectory: '색상별 궤적과 5초 후 기동을 표시합니다.',
   prediction: '엣지는 선택한 시각의 미래 위치끼리 연결합니다.',
   ar: '기준 시각의 전방 장면에 Ego의 조건부 대응을 표시합니다.',
@@ -58,6 +57,13 @@ function dot(context, [x, y], radius, color) {
   context.fill();
 }
 
+function egoMarker(context, position, height) {
+  dot(context, position, 5, '#fff');
+  context.textAlign = 'center';
+  caption(context, 'Ego', position[0], height - 10, '#eff4f7');
+  context.textAlign = 'left';
+}
+
 function prepareMap(record, context, width, height, showEgo = true) {
   const { bounds: [front, side] } = record;
   const top = 37;
@@ -79,13 +85,7 @@ function prepareMap(record, context, width, height, showEgo = true) {
   caption(context, '전방 ↑ · model-m', 11, 20);
   caption(context, '좌', width * .11, height - 10);
   caption(context, '우', width * .9, height - 10);
-  if (showEgo) {
-    const ego = project([0, 0]);
-    dot(context, ego, 5, '#fff');
-    context.textAlign = 'center';
-    caption(context, 'Ego', ego[0], height - 10, '#eff4f7');
-    context.textAlign = 'left';
-  }
+  if (showEgo) egoMarker(context, project([0, 0]), height);
   return project;
 }
 
@@ -194,6 +194,7 @@ function mount(root, record, illustration) {
   const sourceLabel = get('source');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const images = record ? { roi: new Image(), advisory: new Image() } : {};
+  const reviewed = record?.reviewCases?.find(item => item.frame === record.frame);
   const sourceSeconds = record?.source.seconds ?? illustration.referenceIndex / illustration.scene.fps;
   const durations = [sourceSeconds * 1000, ...stages.slice(1).map(stage => stage.duration)];
   const total = durations.reduce((sum, duration) => sum + duration, 0);
@@ -236,6 +237,8 @@ function mount(root, record, illustration) {
       panel.style.setProperty('--camera-inset-y', Math.max(0, height - width * 5 / 16) / 2 + 'px');
       const advisory = stage.key === 'ar';
       drawCamera(record, context, width, height, advisory ? images.advisory : images.roi, advisory);
+    } else if (reviewed && stage.key === 'observed') {
+      drawReviewedMap(reviewed, context, width, height, false, horizon);
     } else {
       drawMap(record, context, width, height, stage.key, horizon);
     }
@@ -287,7 +290,13 @@ function mount(root, record, illustration) {
     root.dataset.stage = String(index);
     video.hidden = stage.key !== 'source' || !record;
     canvas.hidden = !video.hidden;
-    detail.textContent = illustration ? illustratedDetails[stage.key] : stage.detail;
+    if (stage.key === 'observed' && illustration) {
+      detail.textContent = illustration.graphics.egoObservationSummary(illustration.reference) + ' · 하늘색 실선';
+    } else if (stage.key === 'observed' && reviewed) {
+      detail.textContent = reviewedLeadSummary(reviewed) + ' · 금색은 VLM 인용 관계';
+    } else {
+      detail.textContent = illustration ? illustratedDetails[stage.key] : stage.detail;
+    }
     sourceLabel.textContent = illustration ? '설명용 시연 · 사전 구성' : 'PREVENTION · ' + record.drive + (index === 0
       ? ' F' + record.source.first + '–' + record.frame : ' · 기준 F' + record.frame);
     canvas.setAttribute('aria-label', illustration ? '설명용 시연 · ' + stageButtons[index].textContent : stage.title);
@@ -417,8 +426,28 @@ function mount(root, record, illustration) {
   });
 }
 
+function reviewedLeadEdge(record) {
+  let lead = null;
+  let nearest = Infinity;
+  for (const edge of record.observedEdges) {
+    if (edge.source !== -1 || edge.lane !== 'same_as_ego') continue;
+    const distance = record.actors[edge.target]?.xy?.[0];
+    if (Number.isFinite(distance) && distance > 0 && distance < nearest) {
+      lead = edge;
+      nearest = distance;
+    }
+  }
+  return lead;
+}
+
+function reviewedLeadSummary(record, lead = reviewedLeadEdge(record)) {
+  return lead
+    ? '동일 차로 선행차까지 종방향 ' + record.actors[lead.target].xy[0].toFixed(1) + ' model-m'
+    : '동일 차로 선행 관계 미확인';
+}
+
 function drawReviewedMap(record, context, width, height, future, horizon) {
-  const project = prepareMap(record, context, width, height, !future);
+  const project = prepareMap(record, context, width, height, false);
   const locations = record.actors.map(actor => {
     const xy = future ? actor.forecast.find(point => point.time === horizon)?.xy : actor.xy;
     return xy ? project(xy) : null;
@@ -434,22 +463,28 @@ function drawReviewedMap(record, context, width, height, future, horizon) {
     }
   }
   const edges = future ? record.predictedEdges.filter(edge => edge.time === horizon) : record.observedEdges;
+  const lead = future ? null : reviewedLeadEdge(record);
   // These coordinates also place the node markers, including at the selected forecast horizon.
   const endpoint = index => index === -1 ? ego : locations[index];
   for (const edge of edges) {
+    if (edge === lead) continue;
     const source = endpoint(edge.source);
     const target = endpoint(edge.target);
     if (source && target) {
-      const color = future ? '#bcabfb' : edge.cited ? '#ffda8d' : '#61d4c6b5';
-      line(context, [source, target], color, future || edge.cited ? 2 : 1.4);
+      const otherEgo = !future && edge.source === -1 && !edge.cited;
+      const color = future ? '#bcabfb' : edge.cited ? '#ffda8d' : otherEgo ? '#aab9c899' : '#61d4c6b5';
+      line(context, [source, target], color, future || edge.cited ? 2 : 1.4, otherEgo);
     }
   }
+  if (lead) line(context, [ego, locations[lead.target]], '#8ed4ff', 2.6);
   locations.forEach((point, index) => {
     if (!point) return;
     const actor = record.actors[index];
-    dot(context, point, 7, !future && actor.observationCited ? '#ffda8d' : mapBackground);
+    const marker = !future && actor.observationCited ? '#ffda8d' : lead?.target === index ? '#8ed4ff' : mapBackground;
+    dot(context, point, 7, marker);
     dot(context, point, 5, actor.color);
   });
+  if (!future) egoMarker(context, ego, height);
 }
 
 function mountEvidence(root, cases, sharedImages) {
@@ -515,9 +550,11 @@ function mountEvidence(root, cases, sharedImages) {
       note = '도로 ROI에 들어온 차량 ' + record.actors.length + '대를 표시합니다.';
       entries = [['차량 하단 중심으로 ROI 소속 확인', '#89c5ca']];
     } else if (stage === 'observed') {
-      note = '같은 프레임의 Ego·주변 차량 관계 ' + record.observedEdges.length + '개';
-      entries = [['현재 관측 관계', '#61d4c6']];
-      if (record.observedEdges.some(edge => edge.cited)) entries.push(['VLM이 인용한 관측 관계', '#ffda8d']);
+      const lead = reviewedLeadEdge(record);
+      note = reviewedLeadSummary(record, lead) + ' · 관측 관계 ' + record.observedEdges.length + '개';
+      if (lead) entries.push(['Ego–동일 차로 선행차', '#8ed4ff', 'solid']);
+      entries.push(['그 외 Ego 관측 관계', '#aab9c8', 'dashed'], ['주변 차량쌍 관측 관계', '#61d4c6', 'solid']);
+      if (record.observedEdges.some(edge => edge.cited)) entries.push(['VLM이 인용한 관측 관계', '#ffda8d', 'solid']);
     } else if (future) {
       const count = record.predictedEdges.filter(edge => edge.time === horizon).length;
       note = '+' + horizon + '초 · 같은 시각의 차량쌍 관계 ' + count + '개 · ' +
@@ -533,10 +570,11 @@ function mountEvidence(root, cases, sharedImages) {
     get('note').textContent = note;
     const legend = get('legend');
     legend.hidden = !entries.length;
-    legend.replaceChildren(...entries.map(([label, color]) => {
+    legend.replaceChildren(...entries.map(([label, color, stroke]) => {
       const item = document.createElement('li');
       item.textContent = label;
       item.style.setProperty('--legend-color', color);
+      if (stroke) item.dataset.stroke = stroke;
       return item;
     }));
     caseButtons.forEach((option, index) => option.setAttribute('aria-pressed', String(selectedCase === index)));
@@ -571,7 +609,7 @@ function mountArExamples(root, examples) {
 
 async function mountPublishedDecision(demo, examples) {
   const [graphics, source] = await Promise.all([
-    import('./visualization.mjs'),
+    import('./visualization.mjs?v=3'),
     fetch(new URL('../data/illustration.json', import.meta.url), { credentials: 'omit' }).then(response => {
       if (!response.ok) throw new Error('공개 시연 자료를 찾을 수 없습니다.');
       return response.json();
