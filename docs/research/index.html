@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="PREVENTION 전방 RGB, 시공간 교통 그래프, 미래 차량 예측 및 근거 평가를 연결하는 VLS 연구의 범위입니다."><title>Research — VLS</title><link rel="icon" href="/VLS/assets/favicon.png" type="image/png"><link rel="stylesheet" href="/VLS/assets/site.css"><link rel="stylesheet" href="/VLS/assets/research-replay.css?v=9"><script type="module" src="/VLS/assets/site.js?v=3"></script><script type="module" src="/VLS/assets/research-replay.mjs?v=6"></script><script type="module" src="/VLS/assets/research-compare.mjs?v=4"></script><script type="module" src="/VLS/assets/research-decision.mjs?v=6"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="PREVENTION 전방 RGB, 시공간 교통 그래프, 미래 차량 예측 및 근거 평가를 연결하는 VLS 연구의 범위입니다."><title>Research — VLS</title><link rel="icon" href="/VLS/assets/favicon.png" type="image/png"><link rel="stylesheet" href="/VLS/assets/site.css"><link rel="stylesheet" href="/VLS/assets/research-replay.css?v=10"><script type="module" src="/VLS/assets/site.js?v=3"></script><script type="module" src="/VLS/assets/research-replay.mjs?v=6"></script><script type="module" src="/VLS/assets/research-compare.mjs?v=5"></script><script type="module" src="/VLS/assets/research-decision.mjs?v=7"></script></head>
 <body class="page-research"><a class="skip" href="#main">본문으로 이동</a><header class="site-header"><div class="shell site-bar"><a class="wordmark" href="/VLS/" aria-label="VLS 홈"><span class="wordmark-sign" aria-hidden="true"></span>VLS</a><nav class="site-nav" aria-label="주요 페이지" lang="en"><a href="/VLS/">Overview</a><a href="/VLS/technology/">Technology</a><a href="/VLS/experience/">Experience</a><a href="/VLS/research/" aria-current="page">Research</a></nav></div></header>
 <main id="main" class="research-main">
   <div class="shell research-lead">
@@ -59,7 +59,7 @@
       <figure class="research-replay-figure">
         <div class="research-views" data-compare-views>
           <div>
-            <div class="research-view-label">Road뷰</div>
+            <div class="research-view-label">Road뷰 <span data-compare-road-label></span></div>
             <div class="research-compare-screen">
               <video data-compare-video muted loop playsinline preload="auto" tabindex="-1" aria-hidden="true"></video>
               <canvas data-compare-canvas width="832" height="260" role="img" aria-label="동일 시각의 PREVENTION 장면"></canvas>
@@ -72,7 +72,6 @@
           </div>
         </div>
         <div class="research-compare-readout" data-compare-readout hidden>
-          <strong data-compare-indicator hidden>원본 영상</strong>
           <ul class="research-compare-legend" data-compare-legend aria-label="영상 표시 범례" hidden></ul>
           <span class="research-compare-roi-count" data-compare-roi-count hidden></span>
         </div>
@@ -81,7 +80,7 @@
       <div class="research-player-controls">
         <div class="research-compare-toolbar">
           <button class="research-compare-switch" type="button" role="switch" aria-label="원본 영상 보기" aria-checked="false" data-compare-switch disabled>
-            <span aria-hidden="true">방법 적용</span><span class="research-compare-switch-track" aria-hidden="true"></span><span aria-hidden="true">원본</span>
+            <span aria-hidden="true">Road뷰 적용</span><span class="research-compare-switch-track" aria-hidden="true"></span><span aria-hidden="true">원본</span>
           </button>
         </div>
         <div class="research-replay-controls research-compare-controls">

@@ -33,7 +33,7 @@
       "scope": "frame_analysis",
       "path": "data/replay/prevention-gap-change/frame-analysis.json",
       "status": "APPROVED_FOR_INTERNET",
-      "sha256": "8fe885310fd7bff16f1d99a264945ad3566ebf19861bdf061b4376fbca812332",
+      "sha256": "cb2cf21d70280b9091fda2beb6fec7c81f8cb604813942fc4a4286d34f454d08",
       "license": "CC BY-NC-SA 4.0",
       "attribution": "The PREVENTION Dataset · INVETT Research Group, Universidad de Alcalá · VLS 시각화 및 비식별 편집",
       "approvalRef": "https://prevention-dataset.uah.es/ · CC BY-NC-SA 4.0 · 공개 VLS LK 및 전방·탑뷰 시연 요청 (2026-12-09)"

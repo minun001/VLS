@@ -8,7 +8,7 @@ const roadLegend = [['fill', layerColors.roi, '도로 ROI']];
 const edgeLegend = [
   ['line', layerColors.lead, 'Ego–동일 차로 선행차'],
   ['dash', layerColors.ego, '그 외 Ego 관측'],
-  ['line', layerColors.vehicle, '전방 차량쌍'],
+  ['line', layerColors.vehicle, '주변 차량쌍 관측'],
 ];
 const distanceLegend = ['range', '', '저장 전방 거리 · 가까움 → 멂'];
 export const cameraStages = [
@@ -16,10 +16,13 @@ export const cameraStages = [
     legend: [...roadLegend, ['dot', layerColors.roi, 'ROI 차량']], showRoiCount: true },
   { key: 'distance', name: '차량 깊이', detail: 'ROI 차량의 저장 전방 거리(model-m)를 표시합니다.',
     legend: [...roadLegend, distanceLegend] },
+  { key: 'topview', name: '탑뷰', detail: 'Road뷰의 ROI 차량을 관측 TKG에 저장된 좌표로 배치합니다.',
+    legend: [...roadLegend, ['dot', layerColors.roi, '같은 색은 같은 프레임의 차량']] },
   { key: 'observed', name: '관측 TKG', detail: '같은 프레임의 Ego 기준점과 차량 하단 접점을 연결합니다.',
     legend: [...roadLegend, ...edgeLegend] },
-  { key: 'dtgca', name: 'DTGCA 통합', detail: '전방 투영과 탑뷰 궤적이 같은 차량과 미래 시점을 표시합니다.',
-    legend: [...roadLegend, ...edgeLegend, ['dash', layerColors.forecast, 'DTGCA 궤적·미래 엣지']] },
+  { key: 'dtgca', name: 'DTGCA 통합', detail: '궤적은 저장된 +1·+3·+5초 좌표를 잇습니다. LK·LLC·RLC는 +5초 기동 결과입니다.',
+    legend: [...roadLegend, ...edgeLegend, ['dot', '#8ed4ff', '현재 위치'], ['ring', layerColors.forecast, '선택 시점의 미래 위치'],
+      ['line', '#f3bf82', '차량별 궤적'], ['dash', layerColors.forecast, '같은 시각의 예측 차량쌍']] },
 ];
 
 export async function loadPreventionReplay(id) {
@@ -68,7 +71,7 @@ export function drawSourceFrame(video, canvas, context, layout) {
   context.drawImage(video, 0, 0, layout.width, layout.height, 0, 0, canvas.width, canvas.height);
 }
 
-export function createTopview(canvas, records) {
+export function createTopview(canvas, records, { integrated = false } = {}) {
   const context = canvas.getContext('2d');
   const { width, height } = canvas;
   const bounds = { forward: 0, left: 0 };
@@ -133,11 +136,16 @@ export function createTopview(canvas, records) {
       for (const actor of actors) {
         for (const segment of actor.past) line(segment.map(project), actor.color + '7d', 1.15);
       }
+    }
+    if (observed || (integrated && stage === 'dtgca')) {
+      context.save();
       for (const [source, target, kind] of record.observation) {
         const a = source === -1 ? ego : positions[source];
         const b = positions[target];
+        context.globalAlpha = integrated && stage === 'dtgca' && kind !== 'lead' ? .46 : 1;
         if (a && b) line([a, b], layerColors[kind], kind === 'lead' ? 2.6 : 1.2, kind === 'ego' ? [3, 4] : []);
       }
+      context.restore();
     }
     if (future) {
       for (const [index, actor] of actors.entries()) {
@@ -156,10 +164,43 @@ export function createTopview(canvas, records) {
       if (positions[index]) dot(positions[index], actor.color);
       if (future && endpoints[index]) dot(project(endpoints[index].xy), actor.color, true);
     }
+    if (integrated && stage === 'dtgca' && horizon === 5) {
+      const labels = [];
+      const scale = Math.max(1, width / (canvas.clientWidth || width));
+      for (const [index, sample] of endpoints.entries()) {
+        const move = record.actors[index].move;
+        if (move && sample) {
+          badge(context, labels, move, project(sample.xy), actors[index].color, scale);
+        }
+      }
+      context.font = '600 16px system-ui, sans-serif';
+      context.textBaseline = 'alphabetic';
+    }
     dot(ego, '#f4f8fb');
     context.fillStyle = '#f4f8fb';
     context.fillText('Ego', ego[0] + 9, ego[1] + 5);
   };
+}
+
+function badge(context, labels, text, [x, y], color, scale, side = 1) {
+  const { width, height } = context.canvas;
+  context.font = '600 ' + 10 * scale + 'px system-ui, sans-serif';
+  context.textBaseline = 'middle';
+  const padding = 4 * scale;
+  const w = context.measureText(text).width + 2 * padding;
+  const h = 13 * scale;
+  for (const [direction, vertical] of [[side, -h - padding], [-side, -h - padding], [side, padding], [-side, padding]]) {
+    const left = Math.max(0, Math.min(width - w, x + (direction > 0 ? padding : -w - padding)));
+    const top = Math.max(0, Math.min(height - h, y + vertical));
+    if (labels.some(box => left < box.left + box.w + scale && left + w + scale > box.left &&
+        top < box.top + box.h + scale && top + h + scale > box.top)) continue;
+    labels.push({ left, top, w, h });
+    context.fillStyle = '#112333ef';
+    context.fillRect(left, top, w, h);
+    context.fillStyle = color;
+    context.fillText(text, left + padding, top + h / 2);
+    return;
+  }
 }
 
 export function drawVerifiedLayers(canvas, context, record, layer, horizon, roi, evidence = []) {
@@ -193,31 +234,13 @@ export function drawVerifiedLayers(canvas, context, record, layer, horizon, roi,
     context.fill();
     context.stroke();
   }
-  function badge(text, [x, y], color, side = 1) {
-    context.font = '600 ' + 10 * scale + 'px system-ui, sans-serif';
-    context.textBaseline = 'middle';
-    const padding = 4 * scale;
-    const w = context.measureText(text).width + 2 * padding;
-    const h = 13 * scale;
-    for (const [direction, vertical] of [[side, -h - padding], [-side, -h - padding], [side, padding], [-side, padding]]) {
-      const left = Math.max(0, Math.min(width - w, x + (direction > 0 ? padding : -w - padding)));
-      const top = Math.max(0, Math.min(height - h, y + vertical));
-      if (labels.some(box => left < box.left + box.w + scale && left + w + scale > box.left &&
-          top < box.top + box.h + scale && top + h + scale > box.top)) continue;
-      labels.push({ left, top, w, h });
-      context.fillStyle = '#112333ef';
-      context.fillRect(left, top, w, h);
-      context.fillStyle = color;
-      context.fillText(text, left + padding, top + h / 2);
-      return;
-    }
-  }
+  const annotate = (text, point, color, side) => badge(context, labels, text, point, color, scale, side);
 
   context.save();
   if (layer === 'ar') {
     for (const actor of evidence) {
       marker(actorPoints[actor], layerColors.evidence, 5.8, true);
-      badge('판단 근거', actorPoints[actor], layerColors.evidence);
+      annotate('판단 근거', actorPoints[actor], layerColors.evidence);
     }
     context.restore();
     return;
@@ -266,18 +289,18 @@ export function drawVerifiedLayers(canvas, context, record, layer, horizon, roi,
     if (futureEndpoints[index]) {
       const endpoint = project(futureEndpoints[index].point);
       marker(endpoint, actorColor, 4, true);
-      if (actor.move) badge(actor.move, endpoint, '#e6d0ff');
+      if (actor.move && horizon === 5) annotate(actor.move, endpoint, actorColor);
     }
   }
   if (hasEdges) {
     marker(ego, '#e1f4ff', 4);
-    badge('Ego', ego, '#e1f4ff');
+    annotate('Ego', ego, '#e1f4ff');
   }
   if (hasDistances) {
     for (const [index, { forward }] of record.actors.entries()) {
       if (!Number.isFinite(forward)) continue;
       const tint = rangeColors[Math.min(3, Math.floor(forward / 20))];
-      badge(forward.toFixed(forward < 1 ? 2 : 1), actorPoints[index], layer === 'distance' ? tint : '#eef6fa', -1);
+      annotate(forward.toFixed(forward < 1 ? 2 : 1), actorPoints[index], layer === 'distance' ? tint : '#eef6fa', -1);
     }
   }
   context.restore();

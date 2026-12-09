@@ -219,26 +219,26 @@
     {
       "path": "assets/research-compare.mjs",
       "scope": "PUBLIC_SITE",
-      "bytes": 9304,
-      "sha256": "9a6b07be1ba55d454cacf90260038ef43093787d4e087a2035e1b78d21af65ef"
+      "bytes": 11698,
+      "sha256": "92d07b96937b0e658db820cf0a527f643fa4201768490312a818fa80ee26334f"
     },
     {
       "path": "assets/research-decision.mjs",
       "scope": "PUBLIC_SITE",
       "bytes": 14927,
-      "sha256": "6186d7555057b5ba9c84a61c1ab105e8077f32a38760d0891e92b5cc3ce2ff5e"
+      "sha256": "928aeefd582d7a05fdfb3f854493070c9e1b0be44d9efc520545f7273026eaab"
     },
     {
       "path": "assets/research-prevention.mjs",
       "scope": "PUBLIC_SITE",
-      "bytes": 13030,
-      "sha256": "4a416069685f1f083b1b345d2970d44a595e192ca9cef658be1587eee869d0e8"
+      "bytes": 14338,
+      "sha256": "4c36f1e96f303d86cc0b3b6df96dfbd606bae337e13b7d8637ba29ee3c5fa288"
     },
     {
       "path": "assets/research-replay.css",
       "scope": "PUBLIC_SITE",
-      "bytes": 15603,
-      "sha256": "36ed28a42948c3469bc86ccc6a65fdf7b191bfc1eecef8e561fa2577e44797c0"
+      "bytes": 15748,
+      "sha256": "72b2fc8dc276ef542eba91fe36474a421d847d5811b86e2088767a611aeb26e8"
     },
     {
       "path": "assets/research-replay.mjs",
@@ -351,8 +351,8 @@
     {
       "path": "research/index.html",
       "scope": "PUBLIC_SITE",
-      "bytes": 14741,
-      "sha256": "b9be161239deac4d64630d3fca52d09dce456cf16affc6bab6e7d21d0e1f56da"
+      "bytes": 14710,
+      "sha256": "3f183d6b53e7697148d11f7b403dfc67ccf745ec3dc4da2e3d44193f28f8a28b"
     },
     {
       "path": "studio/assets/index-BIUA98iz.js",
@@ -382,7 +382,7 @@
       "path": "studio/data/PUBLIC_DATA_APPROVAL_MANIFEST.json",
       "scope": "PUBLIC_SITE",
       "bytes": 3184,
-      "sha256": "dc5195230a96f387968221aefbaf5297a4d7a0a2647a8e8a3b3e65f1f7d84e59"
+      "sha256": "8b64414ed57f5a7385c27770cb4ebb79b92c97257c4de4a48185f5cd21f9417e"
     },
     {
       "path": "studio/data/PUBLIC_REPLAY_MANIFEST.json",
@@ -393,8 +393,8 @@
     {
       "path": "studio/data/replay/prevention-gap-change/frame-analysis.json",
       "scope": "APPROVED_RESEARCH_REPLAY",
-      "bytes": 130077,
-      "sha256": "8fe885310fd7bff16f1d99a264945ad3566ebf19861bdf061b4376fbca812332",
+      "bytes": 283259,
+      "sha256": "cb2cf21d70280b9091fda2beb6fec7c81f8cb604813942fc4a4286d34f454d08",
       "media": {
         "type": "data",
         "contentType": "application/json",

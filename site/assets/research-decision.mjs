@@ -1,6 +1,6 @@
 import {
   cameraStages, createTopview, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
-} from './research-prevention.mjs?v=2';
+} from './research-prevention.mjs?v=3';
 
 const stages = [
   { key: 'source', label: '원본 영상' },

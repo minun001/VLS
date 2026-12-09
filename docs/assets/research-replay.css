@@ -118,6 +118,7 @@
 .research-compare-swatch[data-shape='line'] { height: 3px; width: 15px; }
 .research-compare-swatch[data-shape='dash'] { width: 16px; height: 0; border: 0; border-top: 2px dashed var(--swatch); border-radius: 0; }
 .research-compare-swatch[data-shape='dot'] { height: 9px; width: 9px; border-radius: 50%; border-color: #34472d; }
+.research-compare-swatch[data-shape='ring'] { height: 9px; width: 9px; border: 2px solid #8667a3; border-radius: 50%; background: transparent; }
 .research-compare-swatch[data-shape='range'] { width: 43px; background: linear-gradient(90deg, #ffc377, #78d3ba, #91bafa, #c6abf4); }
 .research-compare-roi-count { margin-inline-start: auto; font-weight: 650; color: #21483f; }
 .research-compare-controls { grid-template-columns: minmax(105px, max-content) minmax(0, 1fr) max-content max-content; }

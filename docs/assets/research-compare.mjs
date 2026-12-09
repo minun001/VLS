@@ -1,8 +1,7 @@
 import {
   cameraStages as stages, createTopview, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
-} from './research-prevention.mjs?v=2';
+} from './research-prevention.mjs?v=3';
 
-const stageSeconds = 1.8;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function mount(root, { scene, source, layout, timeline, masks }) {
@@ -10,36 +9,47 @@ function mount(root, { scene, source, layout, timeline, masks }) {
   const video = get('video');
   const canvas = get('canvas');
   const context = canvas.getContext('2d');
+  const sourceFrame = document.createElement('canvas');
+  sourceFrame.width = canvas.width = layout.width;
+  sourceFrame.height = canvas.height = layout.height;
+  const sourceContext = sourceFrame.getContext('2d');
   const toggle = get('switch');
   const auto = get('auto');
   const play = get('play');
   const slider = get('time');
   const loading = get('loading');
   const readout = get('readout');
-  const indicator = get('indicator');
   const legend = get('legend');
   const roiCount = get('roi-count');
   const description = get('description');
   const time = get('time-label');
+  const views = get('views');
   const horizons = get('horizons');
-  const mapCanvas = get('map');
+  const roadLabel = get('road-label');
   const mapCount = get('map-count');
-  const drawTopview = createTopview(mapCanvas, timeline);
-  const keepsDecodedClock = 'requestVideoFrameCallback' in video;
+  const mapCanvas = get('map');
+  const drawTopview = createTopview(mapCanvas, timeline, { integrated: true });
+  const nativeClock = typeof video.requestVideoFrameCallback === 'function';
+  const frameSeconds = 1 / layout.fps;
 
   let stageIndex = 0;
   let horizon = 5;
   let stageTime = 0;
+  let frameTime = 0;
   let original = false;
   let automatic = !motion.matches;
+  let stepping = false;
   let ready = false;
   let visible = false;
   let pendingPlay = !motion.matches;
   let lastTick = null;
   let animation = null;
   let lastRender = '';
-  let lastDecoded = 0;
+  let lastTopview = '';
+  let lastDecoded = null;
   let submitted = null;
+
+  const isPlaying = () => nativeClock ? !video.paused : stepping;
 
   function button(text, listener) {
     const item = document.createElement('button');
@@ -56,12 +66,12 @@ function mount(root, { scene, source, layout, timeline, masks }) {
   }));
   horizons.append(...horizonButtons);
   const stageButtons = stages.map(({ name }, index) => button(name, () => {
+    pendingPlay = false;
     automatic = false;
     original = false;
     stageIndex = index;
-    video.pause();
+    pausePlayback(true);
     updateStage();
-    updatePlayback();
     draw();
   }));
   get('stages').replaceChildren(...stageButtons);
@@ -69,16 +79,13 @@ function mount(root, { scene, source, layout, timeline, masks }) {
   function updateStage() {
     const { key, name, detail, legend: entries } = stages[stageIndex];
     description.textContent = detail;
-    description.hidden = original;
-    indicator.hidden = !original;
     canvas.setAttribute('aria-label', '동일 시각의 PREVENTION 장면 · ' + (original ? '원본 영상' : name));
     mapCanvas.setAttribute('aria-label', '같은 PREVENTION 프레임의 탑뷰 · ' + name +
       (key === 'dtgca' ? ' · +' + horizon + '초' : ''));
-    updateViews();
-    legend.hidden = original;
-    horizons.hidden = original || key !== 'dtgca';
+    horizons.hidden = key !== 'dtgca';
     horizonButtons.forEach((control, index) => control.setAttribute('aria-pressed', String(horizon === predictionTimes[index])));
-    legend.replaceChildren(...(original ? [] : entries).map(([shape, color, label]) => {
+    const shown = original ? entries.filter(([shape]) => shape !== 'fill' && shape !== 'range') : entries;
+    legend.replaceChildren(...shown.map(([shape, color, label]) => {
       const entry = document.createElement('li');
       const swatch = document.createElement('i');
       swatch.className = 'research-compare-swatch';
@@ -88,38 +95,68 @@ function mount(root, { scene, source, layout, timeline, masks }) {
       entry.append(swatch, label);
       return entry;
     }));
+    legend.hidden = !shown.length;
     toggle.setAttribute('aria-checked', String(original));
-    stageButtons.forEach((item, index) => item.setAttribute('aria-pressed', String(!original && index === stageIndex)));
+    stageButtons.forEach((item, index) => item.setAttribute('aria-pressed', String(index === stageIndex)));
     root.dataset.compareView = original ? 'original' : 'method';
-    root.dataset.compareStage = String(stageIndex);
-  }
-
-  function updateViews() {
-    const dual = !original && (keepsDecodedClock || video.paused);
-    get('map-panel').hidden = !dual;
-    get('views').dataset.dual = String(dual);
+    root.dataset.compareStage = key;
+    root.dataset.compareHorizon = key === 'dtgca' ? String(horizon) : '';
   }
 
   function draw() {
-    if (!ready || video.readyState < 2 || video.seeking) return;
-    if (submitted !== null && lastDecoded !== submitted && keepsDecodedClock) return;
-    const { fps, frameCount } = layout;
-    const frame = keepsDecodedClock ? lastDecoded : Math.min(frameCount - 1, Math.floor(video.currentTime * fps + .025));
+    if (!ready || lastDecoded === null) return;
+    const frame = lastDecoded;
+    const stage = stages[stageIndex];
     const key = [frame, stageIndex, original, horizon].join('/');
     if (key === lastRender) return;
     lastRender = key;
     const record = timeline[frame];
-    drawSourceFrame(video, canvas, context, layout);
-    if (!original && (keepsDecodedClock || video.paused)) {
-      drawVerifiedLayers(canvas, context, record, stages[stageIndex].key, horizon, masks.get(record.first));
-      drawTopview(record, stages[stageIndex].key, horizon);
-      mapCount.textContent = '유효 ' + record.topview.actors.filter(actor => actor.xy).length + ' / ROI ' + record.actors.length + '대';
+    context.drawImage(sourceFrame, 0, 0);
+    if (!original) drawVerifiedLayers(canvas, context, record, stage.key, horizon, masks.get(record.first));
+    const mapKey = [frame, stage.key, horizon, mapCanvas.clientWidth].join('/');
+    if (mapKey !== lastTopview) {
+      lastTopview = mapKey;
+      drawTopview(record, stage.key, horizon);
     }
-    roiCount.hidden = original || !stages[stageIndex].showRoiCount;
+
+    const mapNodes = record.topview.actors.filter(actor => actor.xy).length;
+    const mapped = 'TKG 좌표 ' + mapNodes + ' / ROI ' + record.actors.length + '대';
+    if (stage.key === 'dtgca') {
+      const projectionCount = record.actors.filter(actor => actor.path.some(point => point?.time === horizon)).length;
+      const forecastCount = record.topview.actors.filter(actor => actor.forecast.some(point => point.time === horizon)).length;
+      roadLabel.textContent = original ? '원본' : '+' + horizon + '초 투영 ' + projectionCount + '대';
+      mapCount.textContent = mapped + ' · 예측 ' + forecastCount + '대';
+    } else {
+      roadLabel.textContent = original ? '원본' : '';
+      mapCount.textContent = mapped;
+    }
+    roiCount.hidden = original || !stage.showRoiCount;
     roiCount.textContent = 'ROI 포함 ' + record.actors.length + '대';
     slider.value = String(frame);
-    time.value = (frame / fps).toFixed(1) + '초';
+    time.value = (frame / layout.fps).toFixed(1) + '초';
     root.dataset.compareFrame = String(frame);
+  }
+
+  function acceptFrame(frame) {
+    if (!ready || video.readyState < 2 || video.seeking || (submitted !== null && frame !== submitted)) return;
+    submitted = null;
+    if (frame === lastDecoded) return;
+    lastDecoded = frame;
+    drawSourceFrame(video, sourceFrame, sourceContext, layout);
+    draw();
+  }
+
+  function acceptSeekedFrame() {
+    const frame = Math.min(layout.frameCount - 1, Math.floor(video.currentTime * layout.fps + .025));
+    acceptFrame(frame);
+  }
+
+  function seekFrame(frame) {
+    // Seek inside the encoded frame interval. The bundle and clip have matching constant frame rates.
+    const target = (frame + .2) * frameSeconds;
+    if (!video.seeking && lastDecoded === frame && Math.abs(video.currentTime - target) < .001) return;
+    submitted = frame;
+    video.currentTime = target;
   }
 
   function tick(now) {
@@ -128,46 +165,70 @@ function mount(root, { scene, source, layout, timeline, masks }) {
     lastTick = now;
     if (automatic) {
       stageTime += elapsed;
-      if (stageTime >= stageSeconds) {
-        stageTime -= stageSeconds;
+      const duration = stages[stageIndex].key === 'dtgca' ? 3.4 : 1.8;
+      if (stageTime >= duration) {
+        stageTime -= duration;
         stageIndex = (stageIndex + 1) % stages.length;
         updateStage();
         draw();
       }
     }
-    if (!video.paused && !keepsDecodedClock) draw();
+    if (stepping && lastDecoded !== null) {
+      frameTime = Math.min(frameTime + elapsed, 2 * frameSeconds);
+      if (!video.seeking && frameTime >= frameSeconds) {
+        frameTime -= frameSeconds;
+        seekFrame((lastDecoded + 1) % layout.frameCount);
+      }
+    }
     schedule();
   }
 
   function schedule() {
-    if (animation === null && visible && ready && (automatic || (!video.paused && !keepsDecodedClock))) {
+    if (animation === null && visible && ready && (automatic || stepping)) {
       animation = requestAnimationFrame(tick);
     }
   }
 
   function updatePlayback() {
-    play.textContent = video.paused ? '영상 재생' : '영상 일시정지';
+    play.textContent = isPlaying() ? '영상 일시정지' : '영상 재생';
     auto.setAttribute('aria-pressed', String(automatic));
-    updateViews();
     if (animation !== null) cancelAnimationFrame(animation);
     animation = null;
     lastTick = null;
     schedule();
   }
 
+  function pausePlayback(freeze = false) {
+    stepping = false;
+    video.pause();
+    if (freeze && lastDecoded !== null && video.seeking) seekFrame(lastDecoded);
+    updatePlayback();
+  }
+
+  function playClip() {
+    if (nativeClock) {
+      submitted = null;
+      video.play().catch(updatePlayback);
+    } else {
+      // Advance the Road image and graph only after each frame seek has completed.
+      stepping = true;
+      frameTime = 0;
+      updatePlayback();
+    }
+  }
+
   function playWhenVisible() {
     if (ready && visible && pendingPlay) {
       pendingPlay = false;
-      video.play().catch(updatePlayback);
+      playClip();
     }
   }
 
   toggle.addEventListener('click', () => {
     pendingPlay = false;
-    video.pause();
+    pausePlayback(true);
     original = !original;
     updateStage();
-    updatePlayback();
     draw();
   });
   auto.addEventListener('click', () => {
@@ -176,41 +237,39 @@ function mount(root, { scene, source, layout, timeline, masks }) {
     updatePlayback();
   });
   play.addEventListener('click', () => {
-    if (video.paused) {
-      submitted = null;
-      video.play().catch(updatePlayback);
-    } else video.pause();
+    if (isPlaying()) pausePlayback(true);
+    else playClip();
   });
   slider.addEventListener('input', () => {
-    video.pause();
-    submitted = Number(slider.value);
-    video.currentTime = (submitted + .2) / layout.fps;
+    const frame = Number(slider.value);
+    pausePlayback();
+    seekFrame(frame);
   });
 
   function fail(message) {
     ready = false;
     pendingPlay = false;
+    pausePlayback();
     toggle.disabled = true;
     play.disabled = true;
     slider.disabled = true;
     readout.hidden = true;
+    get('map-panel').hidden = true;
+    views.dataset.dual = 'false';
     loading.textContent = message;
     loading.hidden = false;
-    updatePlayback();
   }
   video.addEventListener('loadedmetadata', () => {
     if (!hasSourceLayout(video, layout)) {
       fail('비교 영상의 프레임 형식이 분석 자료와 일치하지 않습니다.');
       return;
     }
-    canvas.width = layout.width;
-    canvas.height = layout.height;
     ready = true;
     slider.max = String(layout.frameCount - 1);
-    if (keepsDecodedClock) {
+    if (nativeClock) {
       const onFrame = (_now, metadata) => {
-        lastDecoded = Math.min(layout.frameCount - 1, Math.round(metadata.mediaTime * layout.fps));
-        draw();
+        const frame = Math.min(layout.frameCount - 1, Math.round(metadata.mediaTime * layout.fps));
+        if (!video.paused || submitted === frame || lastDecoded === null) acceptFrame(frame);
         if (ready) video.requestVideoFrameCallback(onFrame);
       };
       video.requestVideoFrameCallback(onFrame);
@@ -218,24 +277,25 @@ function mount(root, { scene, source, layout, timeline, masks }) {
   });
   video.addEventListener('loadeddata', () => {
     if (!ready) return;
+    acceptSeekedFrame();
     loading.hidden = true;
     readout.hidden = false;
+    get('map-panel').hidden = false;
+    views.dataset.dual = 'true';
     play.disabled = false;
     slider.disabled = false;
     toggle.disabled = false;
     updatePlayback();
     playWhenVisible();
-    draw();
   });
   for (const event of ['play', 'pause']) video.addEventListener(event, updatePlayback);
-  video.addEventListener('seeked', draw);
+  video.addEventListener('seeked', acceptSeekedFrame);
   video.addEventListener('error', () => fail('비교 영상을 열 수 없습니다.'));
   motion.addEventListener('change', () => {
     if (!motion.matches) return;
     pendingPlay = false;
     automatic = false;
-    video.pause();
-    updatePlayback();
+    pausePlayback(true);
   });
   for (const mask of masks.values()) {
     if (!mask.complete) mask.addEventListener('load', () => {
@@ -254,14 +314,15 @@ function mount(root, { scene, source, layout, timeline, masks }) {
   }).observe(canvas);
   const observer = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
-    if (!visible && !video.paused) {
+    if (!visible && isPlaying()) {
       pendingPlay = true;
-      video.pause();
+      pausePlayback();
     }
     updatePlayback();
     playWhenVisible();
   }, { threshold: .12 });
-  observer.observe(canvas);
+  observer.observe(views);
+  if (location.hash === '#prevention-compare') root.scrollIntoView();
   video.src = source;
 }
 
