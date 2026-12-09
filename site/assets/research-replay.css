@@ -137,11 +137,13 @@
 }
 .research-decision-ar span { display: block; font-size: clamp(.62rem, 1.4vw, .84rem); }
 .research-decision-ar strong { display: block; color: #ffda91; font-size: clamp(.88rem, 2.3vw, 1.5rem); }
-.research-maneuver-ar { border-left-color: #87dcf4; }
+.research-maneuver-ar { padding: clamp(4px, 1vw, 12px); border-left-color: #87dcf4; }
+.research-maneuver-meta { display: flex; align-items: baseline; gap: clamp(7px, 1vw, 13px); line-height: 1.2; }
 .research-maneuver-cue {
   display: flex; align-items: center; gap: clamp(5px, 1vw, 12px); margin-top: 3px;
 }
-.research-maneuver-cue strong { color: #e0f9ff; }
+.research-maneuver-cue strong { color: #e0f9ff; line-height: 1.2; }
+.research-maneuver-status { color: #b5edfc; }
 .research-maneuver-cue [data-replay-ar-arrow]:not([hidden]) {
   display: grid; place-items: center; width: clamp(24px, 4vw, 42px); aspect-ratio: 1;
   border: 1px solid #87dcf46b; color: #e0f9ff; font-size: clamp(1rem, 2.3vw, 1.65rem);

@@ -1,7 +1,7 @@
 import {
   actionLabels, drawGraph, drawInteraction, drawRoad, egoObservationLegend, egoObservationSummary,
   frameAt, illustrationScenes, scenarioManeuver,
-} from './visualization.mjs?v=4';
+} from './visualization.mjs?v=5';
 
 const stages = [
   { label: '원본', layer: 'original', description: '' },
@@ -33,11 +33,15 @@ const replayCases = [['surrounding-cut-in', '주변 차량 차로 변경'], ['cl
 const horizons = [1, 3, 5];
 const moveLabels = { LK: 'LK · 차로 유지', LLC: 'LLC · 좌측 변경', RLC: 'RLC · 우측 변경' };
 const egoArManeuvers = [
-  { action: 'CONSIDER_LEFT_LANE_CHANGE', code: 'LLC', label: 'LLC · 좌측 차로 변경', arrow: '↖' },
-  { action: 'KEEP_LANE', code: 'LK', label: 'LK · 차로 유지', arrow: '↑' },
-  { action: 'CONSIDER_RIGHT_LANE_CHANGE', code: 'RLC', label: 'RLC · 우측 차로 변경', arrow: '↗' },
+  { action: 'KEEP_LANE', code: 'LK', label: 'LK · 차로 유지', arrow: '↑', lane: '현재 차로' },
+  { action: 'CONSIDER_LEFT_LANE_CHANGE', code: 'LLC', label: 'LLC · 좌측 차로 변경', arrow: '↖', lane: '왼쪽 차로' },
+  { action: 'CONSIDER_RIGHT_LANE_CHANGE', code: 'RLC', label: 'RLC · 우측 차로 변경', arrow: '↗', lane: '오른쪽 차로' },
 ];
 const stageSeconds = 1.65;
+const arTravelSeconds = 1.8;
+const arArrivalSeconds = .95;
+const arExampleSeconds = arTravelSeconds + arArrivalSeconds;
+const arStageSeconds = arExampleSeconds * egoArManeuvers.length;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function element(tag, text) {
@@ -88,7 +92,7 @@ function setup(root, catalogue) {
   let horizon = 3;
   let sceneTime = 0;
   let stageTime = 0;
-  let playing = !reducedMotion.matches;
+  let playback = reducedMotion.matches ? 'manual' : 'playing';
   let inView = false;
   let lastTick = null;
   let loopId = null;
@@ -100,6 +104,7 @@ function setup(root, catalogue) {
 
   const scene = () => scenes[sceneIndex].data;
   const stage = () => stages[stageIndex];
+  const isArStage = () => stage().layer === 'intelligence';
   const sceneButtons = scenes.map(({ label }, index) => choice(label, () => selectScene(index)));
   const stageButtons = stages.map(({ label }, index) => choice(label, () => selectStage(index)));
   const directionButtons = [...egoArManeuvers, { action: null, label: '장면 판단' }].map(({ action, label }) =>
@@ -122,8 +127,8 @@ function setup(root, catalogue) {
   }
 
   function updateControls() {
-    play.textContent = playing ? '일시정지' : '전체 흐름 재생';
-    description.setAttribute('aria-live', playing ? 'off' : 'polite');
+    play.textContent = { playing: '일시정지', paused: '이어서 재생', manual: '전체 흐름 재생' }[playback];
+    description.setAttribute('aria-live', playback === 'playing' ? 'off' : 'polite');
   }
 
   function updateStage() {
@@ -139,7 +144,7 @@ function setup(root, catalogue) {
     legend.hidden = !selection.legend;
     horizonList.hidden = !selection.forecast;
     moveList.hidden = !selection.forecast;
-    const showAr = selection.layer === 'intelligence';
+    const showAr = isArStage();
     get('ar').hidden = !showAr;
     arOptions.hidden = !showAr;
     directionButtons.forEach(({ action, control }) => control.setAttribute('aria-pressed', String(action === arChoice)));
@@ -166,14 +171,17 @@ function setup(root, catalogue) {
     const selection = stage();
     if (selection.layer === 'spatial') description.textContent = egoObservationSummary(record);
     if (selection.layer === 'evidence') description.textContent = withoutActorLabels(record.event.detail);
-    if (selection.layer === 'intelligence') {
+    if (isArStage()) {
       const action = arChoice ?? record.event.lateral;
       const maneuver = egoArManeuvers.find(item => item.action === action);
       const label = arChoice ? maneuver.label : [maneuver?.code, actionLabels[action] ?? actionLabels.ABSTAIN].filter(Boolean).join(' · ');
+      const status = get('ar-status');
       get('ar-mode').textContent = arChoice ? 'Ego · 경로 예시' : 'Ego · 장면 판단';
       get('ar-arrow').hidden = !maneuver;
       get('ar-arrow').textContent = maneuver?.arrow ?? '';
       get('action').textContent = label;
+      status.hidden = !arChoice;
+      status.textContent = arChoice ? (arProgress < 1 ? '이동 중' : maneuver.lane + ' 도착') : '';
       description.textContent = arChoice ? '강조한 차로가 예시 경로의 도착 차로입니다.' : withoutActorLabels(record.event.detail);
       road.setAttribute('aria-label', (arChoice ? 'Ego 경로 예시 · ' : 'Ego 장면 판단 · ') + label);
     }
@@ -204,7 +212,7 @@ function setup(root, catalogue) {
 
   function draw(force = false, readout = true) {
     const index = Math.floor(sceneTime * scene().fps + 0.0001);
-    const key = sceneIndex + '/' + stageIndex + '/' + index + '/' + horizon;
+    const key = [sceneIndex, stageIndex, index, horizon, arChoice, arProgress].join('/');
     if (key === lastDraw && !force) return;
     lastDraw = key;
     const selection = stage();
@@ -212,7 +220,7 @@ function setup(root, catalogue) {
     if (selection.topView) {
       drawGraph(road, record, { ...selection, horizon, focusHorizon: true, maxForward: scenes[sceneIndex].maxForward, showActorLabels: false });
     } else {
-      const egoRoute = selection.layer === 'intelligence' ? { action: arChoice ?? record.event.lateral, progress: arProgress } : undefined;
+      const egoRoute = isArStage() ? { action: arChoice ?? record.event.lateral, progress: arProgress, example: arChoice !== null } : undefined;
       drawRoad(road, record, { ...selection, showActorLabels: false, cameraEvidenceOnly: true, egoRoute });
     }
     if (readout) updateReadout(record);
@@ -220,17 +228,33 @@ function setup(root, catalogue) {
 
   function tick(now) {
     loopId = null;
-    if (!playing || !inView) return;
+    if (playback !== 'playing' || !inView) return;
     const elapsed = lastTick === null ? 0 : Math.min((now - lastTick) / 1000, .1);
     lastTick = now;
-    if (!seeking) sceneTime = (sceneTime + elapsed * .82) % scene().duration;
+    const previousStage = stageIndex;
+    const previousRoute = arChoice;
+    const wasArrived = arProgress === 1;
+    const duration = isArStage() ? arStageSeconds : stageSeconds;
+    if (!isArStage() && !seeking) sceneTime = (sceneTime + elapsed * .82) % scene().duration;
     stageTime += elapsed;
-    if (stageTime >= stageSeconds) {
-      stageIndex = (stageIndex + 1) % stages.length;
-      stageTime -= stageSeconds;
-      updateStage();
+    if (stageTime >= duration) {
+      if (isArStage()) {
+        resetTimeline();
+      } else {
+        stageIndex += 1;
+        stageTime -= duration;
+      }
     }
-    draw();
+    // All three routes use the same source frame so their destination lanes can be compared.
+    if (isArStage()) {
+      const index = Math.min(egoArManeuvers.length - 1, Math.floor(stageTime / arExampleSeconds));
+      const arTime = stageTime - index * arExampleSeconds;
+      arChoice = egoArManeuvers[index].action;
+      arProgress = reducedMotion.matches ? 1 : Math.min(1, arTime / arTravelSeconds);
+    }
+    const selectionChanged = stageIndex !== previousStage || arChoice !== previousRoute;
+    if (selectionChanged) updateStage();
+    draw(false, !isArStage() || selectionChanged || wasArrived !== (arProgress === 1));
     loopId = requestAnimationFrame(tick);
   }
 
@@ -239,7 +263,16 @@ function setup(root, catalogue) {
     if (loopId !== null) cancelAnimationFrame(loopId);
     loopId = null;
     lastTick = null;
-    if (playing && inView) loopId = requestAnimationFrame(tick);
+    if (playback === 'playing' && inView) loopId = requestAnimationFrame(tick);
+  }
+
+  function resetTimeline() {
+    stageIndex = 0;
+    sceneTime = 0;
+    stageTime = 0;
+    seeking = false;
+    arChoice = null;
+    arProgress = 1;
   }
 
   function stopArAnimation() {
@@ -259,15 +292,15 @@ function setup(root, catalogue) {
     let started;
     const move = now => {
       started ??= now;
-      arProgress = Math.min((now - started) / 820, 1);
-      draw(true, false);
+      arProgress = Math.min((now - started) / (arTravelSeconds * 1000), 1);
+      draw(false, arProgress === 1);
       arAnimation = arProgress === 1 ? null : requestAnimationFrame(move);
     };
     arAnimation = requestAnimationFrame(move);
   }
 
   function selectArDirection(action) {
-    playing = false;
+    playback = 'manual';
     arChoice = action;
     updateStage();
     updatePlayback();
@@ -275,8 +308,10 @@ function setup(root, catalogue) {
   }
 
   function selectStage(index) {
-    if (playing || stageIndex !== index) arChoice = stages[index].layer === 'intelligence' ? 'KEEP_LANE' : null;
-    playing = false;
+    if (playback !== 'manual' || stageIndex !== index) {
+      arChoice = stages[index].layer === 'intelligence' ? egoArManeuvers[0].action : null;
+    }
+    playback = 'manual';
     stageIndex = index;
     stageTime = 0;
     updateStage();
@@ -287,23 +322,27 @@ function setup(root, catalogue) {
   function selectScene(index) {
     if (sceneIndex === index) return;
     sceneIndex = index;
-    stageIndex = 0;
-    sceneTime = 0;
-    stageTime = 0;
-    arChoice = null;
     stopArAnimation();
+    resetTimeline();
+    if (playback === 'paused') playback = 'manual';
     updateScene();
     updateStage();
+    updatePlayback();
     draw(true);
   }
 
   play.addEventListener('click', () => {
-    playing = !playing;
-    if (playing) {
-      arChoice = null;
-      stopArAnimation();
-      updateStage();
-      draw(true);
+    if (playback === 'playing') {
+      playback = 'paused';
+    } else {
+      const restart = playback === 'manual';
+      playback = 'playing';
+      if (restart) {
+        stopArAnimation();
+        resetTimeline();
+        updateStage();
+        draw(true);
+      }
     }
     updatePlayback();
   });
@@ -320,7 +359,7 @@ function setup(root, catalogue) {
   });
   reducedMotion.addEventListener('change', () => {
     if (reducedMotion.matches) {
-      playing = false;
+      if (playback === 'playing') playback = 'paused';
       stopArAnimation();
       draw(true);
     }

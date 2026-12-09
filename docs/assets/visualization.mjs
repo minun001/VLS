@@ -240,7 +240,7 @@ function paintAdvisory(ctx, record) {
   }
 }
 
-function paintEgoRoute(ctx, record, { action, progress }) {
+function paintEgoRoute(ctx, record, { action, progress, example }) {
   const direction = lateralDirection(action);
   if (!direction && action !== 'KEEP_LANE') return;
   const near = 2.7;
@@ -252,7 +252,8 @@ function paintEgoRoute(ctx, record, { action, progress }) {
     roadEdge(record, laneLeft + .1, 27, 47),
     roadEdge(record, laneRight - .1, 27, 47),
   ];
-  polygon(ctx, [...laneEdges[0], ...laneEdges[1].toReversed()], '#58ccf042');
+  const arrived = example && progress === 1;
+  polygon(ctx, [...laneEdges[0], ...laneEdges[1].toReversed()], arrived ? '#58ccf068' : '#58ccf042');
   for (const edge of laneEdges) line(ctx, edge, '#8fe8ffb3', 2.2);
   line(ctx, [laneEdges[0].at(-1), laneEdges[1].at(-1)], '#8fe8ffb3', 2.2);
 
@@ -262,11 +263,16 @@ function paintEgoRoute(ctx, record, { action, progress }) {
     return projection(record, x, z);
   };
   const path = samplePoints(near, far).map(point);
+  const position = point(near + (far - near) * progress);
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   line(ctx, path, '#132330', 13);
-  line(ctx, path, '#87dcf4', 5.8);
+  line(ctx, path, '#87dcf480', 4);
+  if (progress > 0) {
+    const completed = progress === 1 ? path : [...path.slice(0, Math.floor(progress * (path.length - 1)) + 1), position];
+    line(ctx, completed, '#87dcf4', 5.8);
+  }
   for (const [z, size] of [[11, 13], [21, 11]]) {
     const marker = point(z);
     const forward = point(z + .6);
@@ -278,15 +284,21 @@ function paintEgoRoute(ctx, record, { action, progress }) {
   ctx.save();
   ctx.translate(...tip);
   ctx.rotate(Math.atan2(tip[1] - approach[1], tip[0] - approach[0]));
-  polygon(ctx, [[0, 0], [-29, -16], [-29, 16]], '#e0f9ff', '#132330');
+  tracePolygon(ctx, [[0, 0], [-29, -16], [-29, 16]]);
+  ctx.fillStyle = '#e0f9ff';
+  ctx.strokeStyle = '#132330';
+  ctx.lineWidth = 2.8;
+  ctx.fill();
+  ctx.stroke();
   ctx.restore();
   circle(ctx, path[0], 9, '#132330', '#b1eeff');
-  if (progress < 1) {
-    const moving = point(near + (far - near) * progress);
-    circle(ctx, moving, 9, '#132330');
-    circle(ctx, moving, 5.5, '#e0f9ff');
-  }
   ctx.restore();
+  return example ? { position, arrived } : undefined;
+}
+
+function paintEgoRouteMarker(ctx, { position, arrived }) {
+  circle(ctx, position, arrived ? 19 : 13, '#132330', '#b1eeff');
+  circle(ctx, position, arrived ? 8 : 5.5, '#e0f9ff');
 }
 
 function futureTraffic(ctx, record, actor, focused, showHorizon, sourceOnly) {
@@ -440,6 +452,7 @@ export function drawRoad(canvas, record, {
   const relations = ['spatial', 'prediction', 'evidence', 'intelligence'].includes(layer) && (!cameraEvidenceOnly || layer !== 'intelligence');
   const future = !cameraEvidenceOnly && ['forecast', 'prediction', 'evidence', 'intelligence'].includes(layer);
   const focus = ['forecast', 'evidence', 'intelligence'].includes(layer) ? record.event.target : null;
+  let routeMarker;
   function drawRelations() {
     const actors = cameraEvidenceOnly ? record.actors.filter(insideForwardRoi) : record.actors;
     if (cameraEvidenceOnly && !actors.some(actor => actor.id === focus)) return;
@@ -495,13 +508,14 @@ export function drawRoad(canvas, record, {
   }
   if (relations && !cameraEvidenceOnly) drawRelations();
   if (layer === 'intelligence') {
-    if (egoRoute) paintEgoRoute(ctx, record, egoRoute);
+    if (egoRoute) routeMarker = paintEgoRoute(ctx, record, egoRoute);
     else if (!cameraEvidenceOnly || record.event.lateral !== 'ABSTAIN') paintAdvisory(ctx, record);
   }
   ctx.restore();
   for (const actor of [...record.actors].sort((a, b) => b.z - a.z)) {
     paintVehicle(ctx, record, actor, tracking, actor.id === focus, layer, showActorLabels);
   }
+  if (routeMarker) paintEgoRouteMarker(ctx, routeMarker);
   if (relations && cameraEvidenceOnly) {
     ctx.save();
     tracePolygon(ctx, roi);
