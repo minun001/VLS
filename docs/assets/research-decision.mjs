@@ -297,8 +297,7 @@ function mount(root, record, illustration) {
     } else {
       detail.textContent = illustration ? illustratedDetails[stage.key] : stage.detail;
     }
-    sourceLabel.textContent = illustration ? '설명용 시연 · 사전 구성' : 'PREVENTION · ' + record.drive + (index === 0
-      ? ' F' + record.source.first + '–' + record.frame : ' · 기준 F' + record.frame);
+    sourceLabel.textContent = illustration ? '설명용 시연 · 사전 구성' : 'PREVENTION 전방 영상';
     canvas.setAttribute('aria-label', illustration ? '설명용 시연 · ' + stageButtons[index].textContent : stage.title);
     ar.hidden = stage.key !== 'ar';
     evidence.hidden = ar.hidden;
@@ -543,7 +542,7 @@ function mountEvidence(root, cases, sharedImages) {
     get('actors').hidden = !future;
     get('ar').hidden = stage !== 'ar';
     get('action').textContent = record.action === 'LK' ? 'LK · 조건부 차로 유지' : '판단 보류';
-    get('source').textContent = 'PREVENTION ' + record.drive + ' · F' + record.frame;
+    get('source').textContent = 'PREVENTION 저장 결과';
     let note;
     let entries = [];
     if (stage === 'roi') {
@@ -580,7 +579,7 @@ function mountEvidence(root, cases, sharedImages) {
     caseButtons.forEach((option, index) => option.setAttribute('aria-pressed', String(selectedCase === index)));
     stageButtons.forEach((option, index) => option.setAttribute('aria-pressed', String(stage === stageOptions[index][0])));
     timeButtons.forEach((option, index) => option.setAttribute('aria-pressed', String(horizon === futureTimes[index])));
-    canvas.setAttribute('aria-label', note + ' · F' + record.frame);
+    canvas.setAttribute('aria-label', note);
     draw();
   }
 
