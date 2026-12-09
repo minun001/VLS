@@ -15,6 +15,16 @@ const cssColors = palette.map(rgb => '#' + rgb.map(c => c.toString(16).padStart(
 
 export const depthColor = distance => cssColors[paletteIndex(distance)];
 
+const linearize = value => {
+  const channel = value / 255;
+  return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+};
+export function depthTextColor(distance) {
+  const [red, green, blue] = palette[paletteIndex(distance)];
+  const luminance = .2126 * linearize(red) + .7152 * linearize(green) + .0722 * linearize(blue);
+  return luminance >= .179 ? '#000000' : '#ffffff';
+}
+
 export function fillDepthScale(node, labelText, withChange = false) {
   const label = document.createElement('strong');
   label.textContent = labelText + ' · model-m';
@@ -32,7 +42,7 @@ export function fillDepthScale(node, labelText, withChange = false) {
   if (withChange) {
     const hint = document.createElement('span');
     hint.className = 'research-depth-hint';
-    hint.textContent = '괄호는 같은 차량의 약 0.5초 전 대비 변화';
+    hint.textContent = '작은 색칸은 같은 차량의 약 0.5초 전 · ↓ 가까워짐 · ↑ 멀어짐';
     node.append(hint);
   }
 }

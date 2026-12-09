@@ -2,8 +2,8 @@ import {
   actionLabels, drawInteraction, drawPairedMap, drawRoad, egoObservationLegend, egoObservationSummary,
   frameAt, illustrationScenes, insideForwardRoi, integratedLegend, scenarioManeuver,
 } from './visualization.mjs?v=7';
-import { createVehiclePicker } from './research-prevention.mjs?v=6';
-import { fillDepthScale } from './research-depth.mjs?v=1';
+import { createVehiclePicker } from './research-prevention.mjs?v=7';
+import { fillDepthScale } from './research-depth.mjs?v=2';
 
 const stages = [
   { label: '원본', layer: 'original', description: '' },

@@ -1,7 +1,7 @@
 import {
   cameraStages as stages, createTopview, createVehiclePicker, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
-} from './research-prevention.mjs?v=6';
-import { fillDepthScale } from './research-depth.mjs?v=1';
+} from './research-prevention.mjs?v=7';
+import { fillDepthScale } from './research-depth.mjs?v=2';
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -29,7 +29,7 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
   const roadLabel = get('road-label');
   const depthToggle = get('depth');
   const depthScale = get('depth-scale');
-  fillDepthScale(depthScale, '도로 평면과 ROI 차량의 전방 거리', true);
+  fillDepthScale(depthScale, 'ROI 차량 전방 거리', true);
   const mapCount = get('map-count');
   const vehicleList = get('vehicles');
   const mapCanvas = get('map');

@@ -1,7 +1,7 @@
 import {
   cameraStages, createTopview, createVehiclePicker, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
-} from './research-prevention.mjs?v=6';
-import { fillDepthScale } from './research-depth.mjs?v=1';
+} from './research-prevention.mjs?v=7';
+import { fillDepthScale } from './research-depth.mjs?v=2';
 
 const stages = [
   { key: 'source', label: '원본 영상' },
@@ -58,7 +58,7 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
   const detail = get('detail');
   const depthToggle = get('depth');
   const depthScale = get('depth-scale');
-  fillDepthScale(depthScale, '도로 평면과 ROI 차량의 전방 거리', true);
+  fillDepthScale(depthScale, 'ROI 차량 전방 거리', true);
   const progress = get('progress');
   const ar = get('ar');
   const firstSource = document.createElement('canvas');
@@ -198,6 +198,7 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
     depthToggle.setAttribute('aria-pressed', String(showDepth()));
     depthScale.hidden = !showDepth();
     get('roi-key').hidden = showDepth();
+    get('trajectory-key').hidden = !future;
     get('forecast-key').hidden = !(stage.key === 'prediction' || stage.key === 'ar' || (stage.future && focused !== null));
     get('source').textContent = current === 0 ? 'PREVENTION 전방 영상' : 'PREVENTION · 기준 ' + sourceTime;
     get('position').textContent = current ? stage.label : '';
