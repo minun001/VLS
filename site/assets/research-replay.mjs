@@ -116,7 +116,7 @@ function setup(root, catalogue) {
   const directionButtons = [...egoArManeuvers, { action: null, label: '장면 판단' }].map(({ action, label }) =>
     ({ action, control: choice(label, () => selectArDirection(action)) }));
   arOptions.append(...directionButtons.map(({ control }) => control));
-  const viewButtons = [['camera', '전방'], ['map', '탑뷰']].map(([view, label]) => ({
+  const viewButtons = [['camera', 'Road View'], ['map', 'Top View']].map(([view, label]) => ({
     view, control: choice(label, () => {
       viewByLayer.set(stage().layer, view);
       updateStage();
@@ -172,7 +172,7 @@ function setup(root, catalogue) {
     root.dataset.activeStage = selection.layer;
     root.dataset.activeHorizon = selection.forecast ? String(horizon) : '';
     road.setAttribute('aria-label', '설명용 시연 · ' + selection.label +
-      (view === 'map' ? ' · 탑뷰' : ' · 전방') + (selection.forecast ? ' · +' + horizon + '초' : ''));
+      (view === 'map' ? ' · Top View' : ' · Road View') + (selection.forecast ? ' · +' + horizon + '초' : ''));
   }
 
   function updateScene() {

@@ -1,10 +1,11 @@
-import { publicMedia, publicStudyScenes } from './site.js?v=3';
+import { publicMedia, publicStudyScenes } from './site.js?v=4';
 
 export const predictionTimes = [1, 3, 5];
 export const layerColors = {
   roi: '#59d9ad', lead: '#76c7ff', ego: '#b1c7d6', vehicle: '#62dfd1', forecast: '#d6b6ff', evidence: '#ffcf82',
 };
-const roadLegend = [['fill', layerColors.roi, '도로 ROI']];
+const laneColor = '#f2d88e';
+const roadLegend = [['fill', layerColors.roi, '도로 ROI'], ['line', laneColor, 'Ego 차로 경계']];
 const edgeLegend = [
   ['line', layerColors.lead, 'Ego–동일 차로 선행차'],
   ['dash', layerColors.ego, '그 외 Ego 관측'],
@@ -16,7 +17,7 @@ export const cameraStages = [
     legend: [...roadLegend, ['dot', layerColors.roi, 'ROI 차량']], showRoiCount: true },
   { key: 'distance', name: '차량 깊이', detail: 'ROI 차량의 저장 전방 거리(model-m)를 표시합니다.',
     legend: [...roadLegend, distanceLegend] },
-  { key: 'topview', name: '탑뷰', detail: 'Road뷰의 ROI 차량을 관측 TKG에 저장된 좌표로 배치합니다.',
+  { key: 'topview', name: 'Top View', detail: 'Road View의 ROI 차량과 Ego 차로 경계를 같은 좌표계로 맞춥니다.',
     legend: [...roadLegend, ['dot', layerColors.roi, '같은 색은 같은 프레임의 차량']] },
   { key: 'observed', name: '관측 TKG', detail: '같은 프레임의 Ego 기준점과 차량 하단 접점을 연결합니다.',
     legend: [...roadLegend, ...edgeLegend] },
@@ -30,9 +31,12 @@ export async function loadPreventionReplay(id) {
   const scene = catalogue.find(item => item.id === id);
   const video = scene?.assets.find(asset => asset.scope === 'frame_comparison_video');
   const source = publicMedia(video, 'video');
-  const analysis = publicMedia(scene?.assets.find(asset => asset.scope === 'frame_analysis'), 'analysis');
+  const asset = scene?.assets.find(asset => asset.scope === 'frame_analysis');
+  const analysis = publicMedia(asset, 'analysis');
   if (!source || !analysis) throw new Error('공개 PREVENTION 영상과 분석 자료를 찾을 수 없습니다.');
-  const response = await fetch(analysis, { credentials: 'omit' });
+  const analysisUrl = new URL(analysis);
+  analysisUrl.searchParams.set('v', asset.sha256.slice(0, 12));
+  const response = await fetch(analysisUrl, { credentials: 'omit' });
   if (!response.ok) throw new Error('PREVENTION 분석 자료를 불러올 수 없습니다.');
   const data = await response.json();
   if (data.version !== 1 || data.source.sha256 !== video.sha256 ||
@@ -43,6 +47,7 @@ export async function loadPreventionReplay(id) {
   const { source: layout, frames, reference } = data;
   const timeline = [];
   const masks = new Map();
+  const groundMasks = new Map();
   for (const record of frames) {
     if (record.first !== timeline.length || !Number.isSafeInteger(record.count) || record.count < 1 ||
         !record.roiMask.startsWith('data:image/webp;base64,') || record.actors.length !== record.topview?.actors.length ||
@@ -53,13 +58,19 @@ export async function loadPreventionReplay(id) {
     const mask = new Image();
     mask.src = record.roiMask;
     masks.set(record.first, mask);
+    if (record.topview.ground) {
+      const groundMask = new Image();
+      groundMask.src = record.topview.ground.roiMask;
+      groundMasks.set(record.first, groundMask);
+    }
   }
   const anchor = timeline[reference.frame];
   if (timeline.length !== layout.frameCount || anchor?.first !== reference.frame ||
+      (id === 'prevention-gap-change' && groundMasks.size !== frames.length) ||
       (reference.decision === 'LK' && !reference.corridor?.mask.startsWith('data:image/webp;base64,'))) {
     throw new Error('같은 프레임의 차량과 예측 결과가 일치하지 않습니다.');
   }
-  return { scene, source, layout, timeline, anchor, reference, masks };
+  return { scene, source, layout, timeline, anchor, reference, masks, groundMasks };
 }
 
 export function hasSourceLayout(video, layout) {
@@ -71,11 +82,26 @@ export function drawSourceFrame(video, canvas, context, layout) {
   context.drawImage(video, 0, 0, layout.width, layout.height, 0, 0, canvas.width, canvas.height);
 }
 
-export function createTopview(canvas, records, { integrated = false } = {}) {
+function focusOpacity(focused, ...actors) {
+  return focused === null || actors.includes(focused) ? 1 : .22;
+}
+
+function focusedNeighbors(focused, edges) {
+  const neighbors = new Set();
+  if (focused === null) return neighbors;
+  for (const [source, target] of edges) {
+    if (source === focused) neighbors.add(target);
+    if (target === focused) neighbors.add(source);
+  }
+  return neighbors;
+}
+
+export function createTopview(canvas, records, { integrated = false, groundMasks } = {}) {
   const context = canvas.getContext('2d');
   const { width, height } = canvas;
-  const bounds = { forward: 0, left: 0 };
+  const bounds = { forward: 0, left: 0, road: 0 };
   for (const record of new Set(records)) {
+    bounds.road = Math.max(bounds.road, record.topview.ground?.side ?? 0);
     for (const actor of record.topview.actors) {
       for (const point of [actor.xy, ...actor.past.flat(), ...actor.forecast.map(sample => sample.xy)]) {
         if (!point) continue;
@@ -85,7 +111,7 @@ export function createTopview(canvas, records, { integrated = false } = {}) {
     }
   }
   const far = Math.ceil((bounds.forward + 4) / 20) * 20;
-  const side = Math.max(5, 1 + Math.ceil(bounds.left));
+  const side = Math.max(5, bounds.road, 1 + Math.ceil(bounds.left));
   const originY = height - 31;
   const project = ([forward, left]) => [width * .5 - left * width * .38 / side, originY - forward * (height - 62) / far];
   const ego = project([0, 0]);
@@ -110,14 +136,26 @@ export function createTopview(canvas, records, { integrated = false } = {}) {
     context.fill();
     context.stroke();
   }
-  return function draw(record, stage, horizon) {
-    const { actors, prediction } = record.topview;
+  return function draw(record, stage, horizon, focused = null) {
+    const { actors, prediction, ground } = record.topview;
     const future = stage === 'trajectory' || stage === 'dtgca';
     const observed = stage === 'observed';
     const positions = actors.map(actor => actor.xy ? project(actor.xy) : null);
     const endpoints = actors.map(actor => actor.forecast.find(sample => sample.time === horizon));
+    const futurePositions = endpoints.map(sample => future && sample ? project(sample.xy) : null);
+    const futureEdges = stage === 'dtgca' ? prediction.filter(([source, target, time]) =>
+      time === horizon && futurePositions[source] && futurePositions[target]) : [];
+    const forecastNeighbors = focusedNeighbors(focused, futureEdges);
+    const observationNeighbors = focusedNeighbors(focused,
+      observed || (integrated && stage === 'dtgca') ? record.observation : []);
     context.fillStyle = ink;
     context.fillRect(0, 0, width, height);
+    const groundMask = groundMasks?.get(record.first);
+    if (ground && groundMask?.complete && groundMask.naturalWidth) {
+      const [left, top] = project([ground.forward, ground.side]);
+      const [right, bottom] = project([0, -ground.side]);
+      context.drawImage(groundMask, left, top, right - left, bottom - top);
+    }
     context.font = '600 16px system-ui, sans-serif';
     context.fillStyle = '#c4d2dc';
     context.fillText('전방 ↑ · model-m', 16, 22);
@@ -132,17 +170,21 @@ export function createTopview(canvas, records, { integrated = false } = {}) {
     }
     context.fillText('좌측', width * .12, height - 10);
     context.fillText('우측', width * .85, height - 10);
+    for (const lane of ground?.lanes ?? []) line(lane.points.map(project), laneColor, 1.65);
     if (observed) {
-      for (const actor of actors) {
+      for (const [index, actor] of actors.entries()) {
+        context.globalAlpha = focusOpacity(focused, index);
         for (const segment of actor.past) line(segment.map(project), actor.color + '7d', 1.15);
       }
+      context.globalAlpha = 1;
     }
     if (observed || (integrated && stage === 'dtgca')) {
       context.save();
       for (const [source, target, kind] of record.observation) {
         const a = source === -1 ? ego : positions[source];
         const b = positions[target];
-        context.globalAlpha = integrated && stage === 'dtgca' && kind !== 'lead' ? .46 : 1;
+        const layerOpacity = focused === null && integrated && stage === 'dtgca' && kind !== 'lead' ? .46 : 1;
+        context.globalAlpha = layerOpacity * focusOpacity(focused, source, target);
         if (a && b) line([a, b], layerColors[kind], kind === 'lead' ? 2.6 : 1.2, kind === 'ego' ? [3, 4] : []);
       }
       context.restore();
@@ -151,25 +193,37 @@ export function createTopview(canvas, records, { integrated = false } = {}) {
       for (const [index, actor] of actors.entries()) {
         if (!positions[index] || !endpoints[index]) continue;
         const path = actor.forecast.filter(sample => sample.time <= horizon).map(sample => project(sample.xy));
-        line([positions[index], ...path], actor.color, 2.3);
+        context.globalAlpha = focusOpacity(focused, index);
+        line([positions[index], ...path], actor.color, focused === index ? 3.4 : 2.3);
       }
-      if (stage === 'dtgca') {
-        for (const [source, target, time] of prediction) {
-          if (time !== horizon || !endpoints[source] || !endpoints[target]) continue;
-          line([project(endpoints[source].xy), project(endpoints[target].xy)], layerColors.forecast, 1.7, [5, 4]);
-        }
+      for (const [source, target] of futureEdges) {
+        context.globalAlpha = focusOpacity(focused, source, target);
+        const selected = focused === source || focused === target;
+        line([futurePositions[source], futurePositions[target]], layerColors.forecast, selected ? 2.5 : 1.7, [5, 4]);
       }
     }
     for (const [index, actor] of actors.entries()) {
+      context.globalAlpha = observationNeighbors.has(index) ? .73 : focusOpacity(focused, index);
+      if (positions[index] && focused === index) {
+        context.beginPath();
+        context.arc(...positions[index], 9, 0, Math.PI * 2);
+        context.strokeStyle = '#f4f8fb';
+        context.lineWidth = 1.6;
+        context.stroke();
+      }
       if (positions[index]) dot(positions[index], actor.color);
-      if (future && endpoints[index]) dot(project(endpoints[index].xy), actor.color, true);
+      if (futurePositions[index]) {
+        context.globalAlpha = forecastNeighbors.has(index) ? .92 : focusOpacity(focused, index);
+        dot(futurePositions[index], actor.color, true);
+      }
     }
+    context.globalAlpha = 1;
     if (integrated && stage === 'dtgca' && horizon === 5) {
       const labels = [];
       const scale = Math.max(1, width / (canvas.clientWidth || width));
       for (const [index, sample] of endpoints.entries()) {
         const move = record.actors[index].move;
-        if (move && sample) {
+        if (move && sample && (focused === null || focused === index)) {
           badge(context, labels, move, project(sample.xy), actors[index].color, scale);
         }
       }
@@ -179,6 +233,7 @@ export function createTopview(canvas, records, { integrated = false } = {}) {
     dot(ego, '#f4f8fb');
     context.fillStyle = '#f4f8fb';
     context.fillText('Ego', ego[0] + 9, ego[1] + 5);
+    return { positions, futurePositions };
   };
 }
 
@@ -203,7 +258,7 @@ function badge(context, labels, text, [x, y], color, scale, side = 1) {
   }
 }
 
-export function drawVerifiedLayers(canvas, context, record, layer, horizon, roi, evidence = []) {
+export function drawVerifiedLayers(canvas, context, record, layer, horizon, roi, evidence = [], focused = null) {
   const { width, height } = canvas;
   const scale = Math.max(1, width / (canvas.clientWidth || width));
   const project = ([x, y]) => [x * width, y * height];
@@ -248,48 +303,78 @@ export function drawVerifiedLayers(canvas, context, record, layer, horizon, roi,
   context.lineCap = 'round';
   context.lineJoin = 'round';
   if (roi?.complete && roi.naturalWidth) context.drawImage(roi, 0, 0, width, height);
+  for (const lane of record.topview.ground?.lanes ?? []) {
+    const points = lane.camera.map(project);
+    line(points, '#132432d9', 3.2);
+    line(points, laneColor, 1.45);
+  }
   if (hasEdges) {
     for (const [source, target, kind] of record.observation) {
       const endpoints = [source === -1 ? ego : actorPoints[source], actorPoints[target]];
       const lead = kind === 'lead';
+      context.globalAlpha = focusOpacity(focused, source, target);
       line(endpoints, '#132432ba', lead ? 4 : 2.4, kind === 'ego');
       line(endpoints, layerColors[kind], lead ? 2.4 : 1.25, kind === 'ego');
     }
   }
   const futureEndpoints = [];
+  const futureEdges = [];
   if (layer === 'dtgca' || layer === 'trajectory') {
     for (const [index, actor] of record.actors.entries()) {
       const color = record.topview.actors[index].color;
+      context.globalAlpha = focusOpacity(focused, index);
+      const weight = index === focused ? 2.8 : 1.7;
       let segment = [];
       for (const point of actor.path) {
         if (!point) {
-          line(segment, color, 1.7, true);
+          line(segment, color, weight, true);
           segment = [];
         } else if (point.time <= horizon) {
           segment.push(project(point.point));
         }
       }
-      line(segment, color, 1.7, true);
+      line(segment, color, weight, true);
       futureEndpoints.push(actor.path.find(point => point?.time === horizon));
     }
     for (const [source, target, time] of layer === 'dtgca' ? record.prediction : []) {
       if (time !== horizon) continue;
       const a = futureEndpoints[source];
       const b = futureEndpoints[target];
-      if (a && b) line([project(a.point), project(b.point)], '#d6b6ffcf', 1.2, true);
+      context.globalAlpha = focusOpacity(focused, source, target);
+      if (a && b) {
+        futureEdges.push([source, target]);
+        line([project(a.point), project(b.point)], '#d6b6ffcf', focused === source || focused === target ? 2 : 1.2, true);
+      }
     }
   }
+  const forecastNeighbors = focusedNeighbors(focused, futureEdges);
+  const observationNeighbors = focusedNeighbors(focused, hasEdges ? record.observation : []);
   for (const [index, actor] of record.actors.entries()) {
     const point = actorPoints[index];
     const forward = actor.forward;
     const range = Number.isFinite(forward);
     const tint = range ? rangeColors[Math.min(3, Math.floor(forward / 20))] : '#b8c9cf';
     const actorColor = record.topview.actors[index].color;
-    marker(point, layer === 'distance' ? tint : actorColor);
+    context.globalAlpha = observationNeighbors.has(index) ? .73 : focusOpacity(focused, index);
+    marker(point, layer === 'distance' && !record.topview.ground ? tint : actorColor);
     if (futureEndpoints[index]) {
       const endpoint = project(futureEndpoints[index].point);
+      context.globalAlpha = forecastNeighbors.has(index) ? .92 : focusOpacity(focused, index);
       marker(endpoint, actorColor, 4, true);
       if (actor.move && horizon === 5) annotate(actor.move, endpoint, actorColor);
+    }
+  }
+  context.globalAlpha = 1;
+  const box = record.actors[focused]?.box;
+  if (box) {
+    const [left, top] = project(box.slice(0, 2));
+    const [right, bottom] = project(box.slice(2));
+    const color = record.topview.actors[focused].color;
+    const size = Math.min(10 * scale, (right - left) * .45, (bottom - top) * .45);
+    for (const [x, y, dx, dy] of [[left, top, 1, 1], [right, top, -1, 1], [left, bottom, 1, -1], [right, bottom, -1, -1]]) {
+      const corner = [[x + dx * size, y], [x, y], [x, y + dy * size]];
+      line(corner, ink, 4.2);
+      line(corner, color, 2.3);
     }
   }
   if (hasEdges) {
@@ -299,6 +384,7 @@ export function drawVerifiedLayers(canvas, context, record, layer, horizon, roi,
   if (hasDistances) {
     for (const [index, { forward }] of record.actors.entries()) {
       if (!Number.isFinite(forward)) continue;
+      context.globalAlpha = focusOpacity(focused, index);
       const tint = rangeColors[Math.min(3, Math.floor(forward / 20))];
       annotate(forward.toFixed(forward < 1 ? 2 : 1), actorPoints[index], layer === 'distance' ? tint : '#eef6fa', -1);
     }

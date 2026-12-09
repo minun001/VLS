@@ -26,7 +26,7 @@ function setupHero() {
 }
 
 async function json(path) {
-  const response = await fetch(new URL(path, project), { credentials: 'omit' });
+  const response = await fetch(new URL(path, project), { credentials: 'omit', cache: 'no-cache' });
   if (!response.ok) throw new Error('공개 콘텐츠를 찾을 수 없습니다.');
   return response.json();
 }

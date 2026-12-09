@@ -1,12 +1,12 @@
 import {
   cameraStages, createTopview, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
-} from './research-prevention.mjs?v=3';
+} from './research-prevention.mjs?v=4';
 
 const stages = [
   { key: 'source', label: '원본 영상' },
   { key: 'roi', label: '도로 ROI', duration: 2200, road: 'roi', map: 'topview', detail: cameraStages[0].detail },
   { key: 'distance', label: '차량 깊이', duration: 2000, road: 'distance', map: 'topview', detail: cameraStages[1].detail },
-  { key: 'topview', label: '탑뷰', duration: 2100, road: 'roi', map: 'topview', detail: '같은 색은 Road뷰와 탑뷰에서 같은 ROI 차량을 가리킵니다.' },
+  { key: 'topview', label: 'Top View', duration: 2100, road: 'roi', map: 'topview', detail: '같은 색은 Road View와 Top View에서 같은 ROI 차량을 가리킵니다.' },
   { key: 'observed', label: '관측 TKG', duration: 2600, road: 'observed', map: 'observed' },
   { key: 'trajectory', label: 'DTGCA 예측', duration: 3600, road: 'trajectory', map: 'trajectory', future: true,
     detail: '같은 미래 시점의 차량별 궤적과 5초 후 기동입니다.' },
@@ -166,9 +166,9 @@ function mount(root, { source, layout, anchor, reference, masks }) {
     get('position').textContent = current ? stage.label : '';
     const observed = lead ? '하늘색 실선은 동일 차로 선행차, 청록색은 주변 차량쌍입니다.' : '청록색은 주변 차량쌍입니다.';
     const advisory = laneKeeping ? '차선 경계와 전방 여유 확인을 조건으로 한 연구용 LK입니다.' : '이 프레임의 VLM은 Ego 판단을 보류했습니다.';
-    mapCanvas.setAttribute('aria-label', '같은 기준 프레임의 탑뷰 · ' + stage.label +
+    mapCanvas.setAttribute('aria-label', '같은 기준 프레임의 Top View · ' + stage.label +
       (future ? ' · +' + horizon + '초' : ''));
-    detail.textContent = original ? '탑뷰와 같은 기준 프레임의 전방 원본입니다.' :
+    detail.textContent = original ? 'Top View와 같은 기준 프레임의 전방 원본입니다.' :
       stage.key === 'ar' ? advisory : stage.key === 'observed' ? observed : stage.detail ?? '';
     detail.hidden = !detail.textContent;
     draw();

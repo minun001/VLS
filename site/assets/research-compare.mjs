@@ -1,10 +1,10 @@
 import {
   cameraStages as stages, createTopview, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
-} from './research-prevention.mjs?v=3';
+} from './research-prevention.mjs?v=4';
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 
-function mount(root, { scene, source, layout, timeline, masks }) {
+function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
   const get = name => root.querySelector('[data-compare-' + name + ']');
   const video = get('video');
   const canvas = get('canvas');
@@ -27,8 +27,9 @@ function mount(root, { scene, source, layout, timeline, masks }) {
   const horizons = get('horizons');
   const roadLabel = get('road-label');
   const mapCount = get('map-count');
+  const vehicleList = get('vehicles');
   const mapCanvas = get('map');
-  const drawTopview = createTopview(mapCanvas, timeline, { integrated: true });
+  const drawTopview = createTopview(mapCanvas, timeline, { integrated: true, groundMasks });
   const nativeClock = typeof video.requestVideoFrameCallback === 'function';
   const frameSeconds = 1 / layout.fps;
 
@@ -48,6 +49,9 @@ function mount(root, { scene, source, layout, timeline, masks }) {
   let lastTopview = '';
   let lastDecoded = null;
   let submitted = null;
+  let focused = null;
+  let vehicleFrame = null;
+  let mapPoints = null;
 
   const isPlaying = () => nativeClock ? !video.paused : stepping;
 
@@ -80,11 +84,11 @@ function mount(root, { scene, source, layout, timeline, masks }) {
     const { key, name, detail, legend: entries } = stages[stageIndex];
     description.textContent = detail;
     canvas.setAttribute('aria-label', '동일 시각의 PREVENTION 장면 · ' + (original ? '원본 영상' : name));
-    mapCanvas.setAttribute('aria-label', '같은 PREVENTION 프레임의 탑뷰 · ' + name +
+    mapCanvas.setAttribute('aria-label', '같은 PREVENTION 프레임의 Top View · ' + name +
       (key === 'dtgca' ? ' · +' + horizon + '초' : ''));
     horizons.hidden = key !== 'dtgca';
     horizonButtons.forEach((control, index) => control.setAttribute('aria-pressed', String(horizon === predictionTimes[index])));
-    const shown = original ? entries.filter(([shape]) => shape !== 'fill' && shape !== 'range') : entries;
+    const shown = original ? entries.filter(([shape]) => shape !== 'range') : entries;
     legend.replaceChildren(...shown.map(([shape, color, label]) => {
       const entry = document.createElement('li');
       const swatch = document.createElement('i');
@@ -107,16 +111,16 @@ function mount(root, { scene, source, layout, timeline, masks }) {
     if (!ready || lastDecoded === null) return;
     const frame = lastDecoded;
     const stage = stages[stageIndex];
-    const key = [frame, stageIndex, original, horizon].join('/');
+    const key = [frame, stageIndex, original, horizon, focused].join('/');
     if (key === lastRender) return;
     lastRender = key;
     const record = timeline[frame];
     context.drawImage(sourceFrame, 0, 0);
-    if (!original) drawVerifiedLayers(canvas, context, record, stage.key, horizon, masks.get(record.first));
-    const mapKey = [frame, stage.key, horizon, mapCanvas.clientWidth].join('/');
+    if (!original) drawVerifiedLayers(canvas, context, record, stage.key, horizon, masks.get(record.first), [], focused);
+    const mapKey = [frame, stage.key, horizon, focused, mapCanvas.clientWidth].join('/');
     if (mapKey !== lastTopview) {
       lastTopview = mapKey;
-      drawTopview(record, stage.key, horizon);
+      mapPoints = drawTopview(record, stage.key, horizon, focused);
     }
 
     const mapNodes = record.topview.actors.filter(actor => actor.xy).length;
@@ -135,13 +139,87 @@ function mount(root, { scene, source, layout, timeline, masks }) {
     slider.value = String(frame);
     time.value = (frame / layout.fps).toFixed(1) + '초';
     root.dataset.compareFrame = String(frame);
+    root.dataset.compareFocus = focused ?? '';
+    drawVehicleChoices(record);
   }
+
+  function drawVehicleChoices(record) {
+    if (vehicleFrame !== record.first) {
+      vehicleFrame = record.first;
+      vehicleList.replaceChildren(...record.topview.actors.flatMap((actor, index) => {
+        if (!actor.xy) return [];
+        const control = button(actor.name + ' · ' + actor.xy[0].toFixed(1), () => focusVehicle(index));
+        control.style.setProperty('--vehicle-color', actor.color);
+        control.dataset.vehicle = String(index);
+        control.title = '전방 거리 ' + actor.xy[0].toFixed(1) + ' model-m';
+        return [control];
+      }));
+    }
+    for (const control of vehicleList.children) {
+      control.setAttribute('aria-pressed', String(Number(control.dataset.vehicle) === focused));
+    }
+  }
+
+  function focusVehicle(index) {
+    if (lastDecoded === null || (index === null && focused === null)) return;
+    if (index !== null && !timeline[lastDecoded].topview.actors[index]?.xy) return;
+    pendingPlay = false;
+    automatic = false;
+    pausePlayback(true);
+    focused = index === focused ? null : index;
+    if (focused !== null) original = false;
+    updateStage();
+    draw();
+  }
+
+  function canvasPointer(event, target) {
+    const { left, top, width, height } = target.getBoundingClientRect();
+    return [(event.clientX - left) / width, (event.clientY - top) / height];
+  }
+
+  canvas.addEventListener('click', event => {
+    if (lastDecoded === null) return;
+    const [x, y] = canvasPointer(event, canvas);
+    const record = timeline[lastDecoded];
+    let target = null;
+    let area = Infinity;
+    for (const [index, actor] of record.actors.entries()) {
+      if (!actor.box || !record.topview.actors[index].xy) continue;
+      const [left, top, right, bottom] = actor.box;
+      const size = (right - left) * (bottom - top);
+      if (x >= left && x <= right && y >= top && y <= bottom && size < area) {
+        target = index;
+        area = size;
+      }
+    }
+    focusVehicle(target);
+  });
+
+  mapCanvas.addEventListener('click', event => {
+    if (!mapPoints) return;
+    const [x, y] = canvasPointer(event, mapCanvas);
+    let distance = 14;
+    let target = null;
+    for (const points of [mapPoints.positions, mapPoints.futurePositions]) {
+      for (const [index, point] of points.entries()) {
+        if (!point) continue;
+        const offset = Math.hypot((point[0] / mapCanvas.width - x) * mapCanvas.clientWidth,
+          (point[1] / mapCanvas.height - y) * mapCanvas.clientHeight);
+        if (offset < distance) {
+          target = index;
+          distance = offset;
+        }
+      }
+    }
+    focusVehicle(target);
+  });
 
   function acceptFrame(frame) {
     if (!ready || video.readyState < 2 || video.seeking || (submitted !== null && frame !== submitted)) return;
     submitted = null;
     if (frame === lastDecoded) return;
     lastDecoded = frame;
+    focused = null;
     drawSourceFrame(video, sourceFrame, sourceContext, layout);
     draw();
   }
@@ -206,6 +284,10 @@ function mount(root, { scene, source, layout, timeline, masks }) {
   }
 
   function playClip() {
+    if (focused !== null) {
+      focused = null;
+      draw();
+    }
     if (nativeClock) {
       submitted = null;
       video.play().catch(updatePlayback);
@@ -300,6 +382,14 @@ function mount(root, { scene, source, layout, timeline, masks }) {
   for (const mask of masks.values()) {
     if (!mask.complete) mask.addEventListener('load', () => {
       lastRender = '';
+      draw();
+    }, { once: true });
+  }
+  for (const [first, mask] of groundMasks) {
+    if (!mask.complete) mask.addEventListener('load', () => {
+      if (lastDecoded === null || timeline[lastDecoded].first !== first) return;
+      lastRender = '';
+      lastTopview = '';
       draw();
     }, { once: true });
   }

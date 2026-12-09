@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="PREVENTION 전방 RGB, 시공간 교통 그래프, 미래 차량 예측 및 근거 평가를 연결하는 VLS 연구의 범위입니다."><title>Research — VLS</title><link rel="icon" href="/VLS/assets/favicon.png" type="image/png"><link rel="stylesheet" href="/VLS/assets/site.css"><link rel="stylesheet" href="/VLS/assets/research-replay.css?v=10"><script type="module" src="/VLS/assets/site.js?v=3"></script><script type="module" src="/VLS/assets/research-replay.mjs?v=6"></script><script type="module" src="/VLS/assets/research-compare.mjs?v=5"></script><script type="module" src="/VLS/assets/research-decision.mjs?v=7"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="PREVENTION 전방 RGB, 시공간 교통 그래프, 미래 차량 예측 및 근거 평가를 연결하는 VLS 연구의 범위입니다."><title>Research — VLS</title><link rel="icon" href="/VLS/assets/favicon.png" type="image/png"><link rel="stylesheet" href="/VLS/assets/site.css"><link rel="stylesheet" href="/VLS/assets/research-replay.css?v=11"><script type="module" src="/VLS/assets/site.js?v=4"></script><script type="module" src="/VLS/assets/research-replay.mjs?v=7"></script><script type="module" src="/VLS/assets/research-compare.mjs?v=6"></script><script type="module" src="/VLS/assets/research-decision.mjs?v=8"></script></head>
 <body class="page-research"><a class="skip" href="#main">본문으로 이동</a><header class="site-header"><div class="shell site-bar"><a class="wordmark" href="/VLS/" aria-label="VLS 홈"><span class="wordmark-sign" aria-hidden="true"></span>VLS</a><nav class="site-nav" aria-label="주요 페이지" lang="en"><a href="/VLS/">Overview</a><a href="/VLS/technology/">Technology</a><a href="/VLS/experience/">Experience</a><a href="/VLS/research/" aria-current="page">Research</a></nav></div></header>
 <main id="main" class="research-main">
   <div class="shell research-lead">
@@ -17,7 +17,7 @@
       <figure>
         <div class="research-views" data-decision-views>
           <div>
-            <div class="research-view-label">Road뷰</div>
+            <div class="research-view-label" lang="en">Road View</div>
             <div class="research-decision-screen" data-decision-screen>
               <video data-decision-video muted playsinline preload="auto" tabindex="-1" aria-hidden="true"></video>
               <canvas data-decision-view width="832" height="260" role="img" aria-label="PREVENTION 원본 영상" hidden></canvas>
@@ -30,8 +30,8 @@
             </div>
           </div>
           <div data-decision-map-panel hidden>
-            <div class="research-view-label">탑뷰 <span data-decision-map-count aria-label="탑뷰에 표시 가능한 ROI 차량 수"></span></div>
-            <canvas class="research-map-screen" data-decision-map width="832" height="260" role="img" aria-label="같은 기준 프레임의 탑뷰"></canvas>
+            <div class="research-view-label"><b lang="en">Top View</b> <span data-decision-map-count aria-label="Top View에 표시 가능한 ROI 차량 수"></span></div>
+            <canvas class="research-map-screen" data-decision-map width="832" height="260" role="img" aria-label="같은 기준 프레임의 Top View"></canvas>
           </div>
         </div>
         <figcaption class="research-player-context"><p data-decision-detail hidden></p><span data-decision-source>PREVENTION 전방 영상</span></figcaption>
@@ -55,43 +55,44 @@
   </section>
   <section class="shell research-block research-replay research-compare" id="prevention-compare" data-prevention-compare aria-labelledby="comparison-heading" hidden>
     <h2 class="research-block-title" id="comparison-heading">실제 PREVENTION 영상 비교</h2>
-    <div class="research-player">
-      <figure class="research-replay-figure">
-        <div class="research-views" data-compare-views>
-          <div>
-            <div class="research-view-label">Road뷰 <span data-compare-road-label></span></div>
-            <div class="research-compare-screen">
-              <video data-compare-video muted loop playsinline preload="auto" tabindex="-1" aria-hidden="true"></video>
-              <canvas data-compare-canvas width="832" height="260" role="img" aria-label="동일 시각의 PREVENTION 장면"></canvas>
-              <p data-compare-loading role="status">비교 영상을 불러오는 중입니다.</p>
-            </div>
+    <div class="research-player research-views research-comparison-layout" data-compare-views>
+      <div class="research-comparison-road">
+        <figure class="research-replay-figure">
+          <div class="research-view-label"><b lang="en">Road View</b> <span data-compare-road-label></span></div>
+          <div class="research-compare-screen">
+            <video data-compare-video muted loop playsinline preload="auto" tabindex="-1" aria-hidden="true"></video>
+            <canvas data-compare-canvas width="832" height="260" role="img" aria-label="동일 시각의 PREVENTION 장면"></canvas>
+            <p data-compare-loading role="status">비교 영상을 불러오는 중입니다.</p>
           </div>
-          <div data-compare-map-panel hidden>
-            <div class="research-view-label">탑뷰 <span data-compare-map-count aria-label="탑뷰에 표시 가능한 ROI 차량 수"></span></div>
-            <canvas class="research-map-screen" data-compare-map width="832" height="260" role="img" aria-label="동일 시각의 PREVENTION 탑뷰"></canvas>
+          <div class="research-compare-readout" data-compare-readout hidden>
+            <ul class="research-compare-legend" data-compare-legend aria-label="영상 표시 범례" hidden></ul>
+            <span class="research-compare-roi-count" data-compare-roi-count hidden></span>
           </div>
+          <figcaption class="research-player-context"><p data-compare-description></p><a class="text-link" href="https://prevention-dataset.uah.es/">PREVENTION · 비식별 편집</a></figcaption>
+        </figure>
+        <div class="research-player-controls">
+          <div class="research-compare-toolbar">
+            <button class="research-compare-switch" type="button" role="switch" aria-label="원본 영상 보기" aria-checked="false" data-compare-switch disabled>
+              <span aria-hidden="true">Road View 적용</span><span class="research-compare-switch-track" aria-hidden="true"></span><span aria-hidden="true">원본</span>
+            </button>
+          </div>
+          <div class="research-replay-controls research-compare-controls">
+            <button type="button" data-compare-play disabled>영상 재생</button>
+            <label class="research-replay-seek"><span>시각</span><input data-compare-time type="range" min="0" max="0" value="0" disabled></label>
+            <output data-compare-time-label aria-live="off">0.0초</output>
+            <button class="research-compare-auto" type="button" data-compare-auto aria-pressed="true">단계 자동 전환</button>
+          </div>
+          <div class="research-compare-stages" role="group" aria-label="실제 비교의 방법론 단계" data-compare-stages></div>
+          <div class="research-decision-horizons" role="group" aria-label="DTGCA 예측 시점" data-compare-horizons hidden></div>
         </div>
-        <div class="research-compare-readout" data-compare-readout hidden>
-          <ul class="research-compare-legend" data-compare-legend aria-label="영상 표시 범례" hidden></ul>
-          <span class="research-compare-roi-count" data-compare-roi-count hidden></span>
-        </div>
-        <figcaption class="research-player-context"><p data-compare-description></p><a class="text-link" href="https://prevention-dataset.uah.es/">PREVENTION · 비식별 편집</a></figcaption>
-      </figure>
-      <div class="research-player-controls">
-        <div class="research-compare-toolbar">
-          <button class="research-compare-switch" type="button" role="switch" aria-label="원본 영상 보기" aria-checked="false" data-compare-switch disabled>
-            <span aria-hidden="true">Road뷰 적용</span><span class="research-compare-switch-track" aria-hidden="true"></span><span aria-hidden="true">원본</span>
-          </button>
-        </div>
-        <div class="research-replay-controls research-compare-controls">
-          <button type="button" data-compare-play disabled>영상 재생</button>
-          <label class="research-replay-seek"><span>시각</span><input data-compare-time type="range" min="0" max="0" value="0" disabled></label>
-          <output data-compare-time-label aria-live="off">0.0초</output>
-          <button class="research-compare-auto" type="button" data-compare-auto aria-pressed="true">단계 자동 전환</button>
-        </div>
-        <div class="research-compare-stages" role="group" aria-label="실제 비교의 방법론 단계" data-compare-stages></div>
-        <div class="research-decision-horizons" role="group" aria-label="DTGCA 예측 시점" data-compare-horizons hidden></div>
       </div>
+      <figure class="research-comparison-map" data-compare-map-panel hidden>
+        <div class="research-view-label"><b lang="en">Top View</b> <span data-compare-map-count aria-label="Top View에 표시 가능한 ROI 차량 수"></span></div>
+        <canvas class="research-map-screen" data-compare-map width="450" height="620" role="img" aria-label="동일 시각의 PREVENTION Top View"></canvas>
+        <figcaption class="research-compare-vehicle-caption">
+          <div class="research-compare-vehicles" role="group" aria-label="두 화면에서 같은 차량 선택" data-compare-vehicles></div>
+        </figcaption>
+      </figure>
     </div>
   </section>
   <section class="shell research-block" id="representation" aria-labelledby="representation-heading">
@@ -136,7 +137,7 @@
           <summary>시연 값 보기</summary>
           <dl data-replay-record></dl>
           <div class="research-replay-plots" data-replay-plots hidden>
-            <canvas data-replay-graph width="480" height="260" role="img" aria-label="현재 기준 시각으로 재구성한 탑뷰 교통 관계"></canvas>
+            <canvas data-replay-graph width="480" height="260" role="img" aria-label="현재 기준 시각으로 재구성한 Top View 교통 관계"></canvas>
             <canvas data-replay-gap width="480" height="260" role="img" aria-label="주변 차량쌍의 관측 구간과 미래 구간 간격 변화"></canvas>
           </div>
         </details>
@@ -157,7 +158,7 @@
           <div>
             <h3>관측과 예측</h3>
             <p>DTGCA는 20개 시점의 관측 특징으로 궤적과 기동을 예측합니다. VLM은 전방 RGB 10장과 관측·예측 TKG를 함께 해석합니다.</p>
-            <p>깊이는 영상에서 추정한 표면 깊이입니다. 탑뷰의 차량 간격은 모델 좌표 단위인 <b>model-m</b>으로 표시합니다.</p>
+            <p>깊이는 영상에서 추정한 표면 깊이입니다. Top View의 차량 간격은 모델 좌표 단위인 <b>model-m</b>으로 표시합니다.</p>
             <figure class="research-reference-image">
               <img src="/VLS/assets/flow-explain.webp" alt="VLS 자체 제작 전방 화면과 관측·예측 그래프" width="1280" height="720" loading="lazy">
               <figcaption>VLS 자체 제작 시각화</figcaption>
