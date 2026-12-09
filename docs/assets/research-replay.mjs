@@ -1,7 +1,9 @@
 import {
-  actionLabels, drawGraph, drawInteraction, drawRoad, egoObservationLegend, egoObservationSummary,
+  actionLabels, drawInteraction, drawPairedMap, drawRoad, egoObservationLegend, egoObservationSummary,
   frameAt, illustrationScenes, insideForwardRoi, integratedLegend, scenarioManeuver,
-} from './visualization.mjs?v=6';
+} from './visualization.mjs?v=7';
+import { createVehiclePicker } from './research-prevention.mjs?v=6';
+import { fillDepthScale } from './research-depth.mjs?v=1';
 
 const stages = [
   { label: '원본', layer: 'original', description: '' },
@@ -14,13 +16,12 @@ const stages = [
     legend: [['도로 관심 영역', '#3cdaa0']] },
   { label: '차선·차로', layer: 'lanes', description: 'Ego가 있는 차로를 강조합니다.',
     legend: [['차선 경계와 차로 후보', '#f1c55d']] },
-  { label: '깊이 지도', layer: 'depth', description: '장면 좌표의 종방향 거리(model-m)를 색으로 표시합니다.',
-    legend: [['가까움', '#f6aa54'], ['중간', '#917fc8'], ['멀어짐', '#4d91ad']] },
-  { label: '관측 TKG', layer: 'spatial', topView: true, graphMode: 'observation', description: '차량 하단 중심을 기준으로 선행차를 구분합니다.',
+  { label: '깊이 지도', layer: 'depth', description: '도로와 차량의 전방 거리를 같은 색상표로 표시합니다.' },
+  { label: '관측 TKG', layer: 'spatial', graphMode: 'observation', description: '차량 하단 중심을 기준으로 선행차를 구분합니다.',
     legend: egoObservationLegend },
-  { label: '궤적·기동', layer: 'forecast', topView: true, forecast: true, graphMode: 'none',
+  { label: '궤적·기동', layer: 'forecast', forecast: true, graphMode: 'none',
     description: '끝점은 선택 시각의 위치입니다. 기동은 5초 후 차로를 기준으로 표시합니다.' },
-  { label: '예측 TKG', layer: 'prediction', topView: true, forecast: true, graphMode: 'prediction',
+  { label: '예측 TKG', layer: 'prediction', forecast: true, graphMode: 'prediction',
     description: '엣지는 선택한 미래 시각의 차량 위치끼리 연결합니다.',
     legend: [['미래 차량쌍 관계', '#8ed4ff']] },
   { label: 'DTGCA 통합 예시', layer: 'fusion', forecast: true, seconds: 3.3,
@@ -40,6 +41,7 @@ const egoArManeuvers = [
   { action: 'CONSIDER_LEFT_LANE_CHANGE', code: 'LLC', label: 'LLC · 좌측 차로 변경', arrow: '↖', lane: '왼쪽 차로' },
   { action: 'CONSIDER_RIGHT_LANE_CHANGE', code: 'RLC', label: 'RLC · 우측 차로 변경', arrow: '↗', lane: '오른쪽 차로' },
 ];
+const fusionStage = stages.findIndex(stage => stage.layer === 'fusion');
 const stageSeconds = 1.65;
 const arTravelSeconds = 1.8;
 const arArrivalSeconds = .95;
@@ -67,10 +69,11 @@ function setup(root, catalogue) {
   for (const scene of scenes) {
     const last = frameAt(scene.data, Math.ceil(scene.data.duration * scene.data.fps) - 1);
     const forward = scene.data.actors.flatMap(actor => actor.history.map(point => point.z));
-    scene.maxForward = Math.max(90, Math.ceil((Math.max(...forward, ...last.actors.map(actor => actor.path.at(-1).z)) + 5) / 10) * 10);
+    scene.maxForward = Math.max(100, Math.ceil((Math.max(...forward, ...last.actors.map(actor => actor.path.at(-1).z)) + 5) / 10) * 10);
   }
 
   const road = get('road');
+  const map = get('map');
   const stageList = get('steps');
   const sceneList = get('scenes');
   const seek = get('time');
@@ -79,7 +82,8 @@ function setup(root, catalogue) {
   const timeLabel = get('time-label');
   const description = get('description');
   const legend = get('legend');
-  const viewList = get('views');
+  const depthScale = get('depth-scale');
+  fillDepthScale(depthScale, '설명용 장면의 전방 거리');
   const horizonList = get('horizons');
   const moveList = get('moves');
   const arOptions = get('ar-options');
@@ -105,25 +109,18 @@ function setup(root, catalogue) {
   let arChoice = null;
   let arProgress = 1;
   let arAnimation = null;
+  let selected = null;
+  let visibleActors = [];
+  const updateVehicles = createVehiclePicker(road, map, get('vehicles'), selectVehicle);
 
   const scene = () => scenes[sceneIndex].data;
   const stage = () => stages[stageIndex];
   const isArStage = () => stage().layer === 'intelligence';
-  const viewByLayer = new Map([['spatial', 'map'], ['fusion', 'camera']]);
-  const activeView = () => viewByLayer.get(stage().layer) ?? (stage().topView ? 'map' : 'camera');
   const sceneButtons = scenes.map(({ label }, index) => choice(label, () => selectScene(index)));
   const stageButtons = stages.map(({ label }, index) => choice(label, () => selectStage(index)));
   const directionButtons = [...egoArManeuvers, { action: null, label: '장면 판단' }].map(({ action, label }) =>
     ({ action, control: choice(label, () => selectArDirection(action)) }));
   arOptions.append(...directionButtons.map(({ control }) => control));
-  const viewButtons = [['camera', 'Road View'], ['map', 'Top View']].map(([view, label]) => ({
-    view, control: choice(label, () => {
-      viewByLayer.set(stage().layer, view);
-      updateStage();
-      draw(true);
-    }),
-  }));
-  viewList.append(...viewButtons.map(({ control }) => control));
   const horizonButtons = horizons.map(time => choice('+' + time + '초', () => {
     horizon = time;
     updateStage();
@@ -147,7 +144,7 @@ function setup(root, catalogue) {
 
   function updateStage() {
     const selection = stage();
-    const view = activeView();
+    const showForecast = selection.forecast || (isArStage() && selected !== null);
     description.textContent = selection.description;
     description.hidden = !selection.description;
     legend.replaceChildren(...(selection.legend ?? []).map(([label, color, stroke]) => {
@@ -157,22 +154,22 @@ function setup(root, catalogue) {
       return item;
     }));
     legend.hidden = !selection.legend;
-    viewList.hidden = !viewByLayer.has(selection.layer);
-    viewButtons.forEach(item => item.control.setAttribute('aria-pressed', String(item.view === view)));
-    horizonList.hidden = !selection.forecast;
+    depthScale.hidden = selection.layer !== 'depth' && selection.layer !== 'fusion';
+    get('forecast-key').hidden = !(selection.layer === 'fusion' || selection.layer === 'prediction' ||
+      (showForecast && selected !== null));
+    horizonList.hidden = !showForecast;
     moveList.hidden = !selection.forecast;
     const showAr = isArStage();
     get('ar').hidden = !showAr;
     arOptions.hidden = !showAr;
     directionButtons.forEach(({ action, control }) => control.setAttribute('aria-pressed', String(action === arChoice)));
-    get('graph').hidden = view === 'map';
-    get('plots').classList.toggle('research-replay-single-plot', view === 'map');
     horizonButtons.forEach((button, index) => button.setAttribute('aria-pressed', String(horizons[index] === horizon)));
     stageButtons.forEach((button, index) => button.setAttribute('aria-pressed', String(index === stageIndex)));
     root.dataset.activeStage = selection.layer;
-    root.dataset.activeHorizon = selection.forecast ? String(horizon) : '';
-    road.setAttribute('aria-label', '설명용 시연 · ' + selection.label +
-      (view === 'map' ? ' · Top View' : ' · Road View') + (selection.forecast ? ' · +' + horizon + '초' : ''));
+    root.dataset.activeHorizon = showForecast ? String(horizon) : '';
+    const context = '설명용 시연 · ' + selection.label + (showForecast ? ' · +' + horizon + '초' : '');
+    road.setAttribute('aria-label', context + ' · Road View');
+    map.setAttribute('aria-label', context + ' · Top View');
   }
 
   function updateScene() {
@@ -225,25 +222,30 @@ function setup(root, catalogue) {
     recordFields.get('관측 차량쌍 간격').textContent = distance(observation.at(-1));
     recordFields.get('미래 차량쌍 간격').textContent = '+' + horizon + '초 · ' + distance(forecast.find(sample => sample.offset === horizon));
     recordFields.get('장면 판단 조건').textContent = withoutActorLabels(record.event.conditions || record.event.title);
-    if (activeView() === 'camera') drawGraph(get('graph'), record, { layer: 'spatial', graphMode: 'observation',
-      focusHorizon: true, maxForward: scenes[sceneIndex].maxForward, showActorLabels: false });
     drawInteraction(get('gap'), record, { showActorLabels: false, horizon });
   }
 
   function draw(force = false, readout = true) {
     const index = Math.floor(sceneTime * scene().fps + 0.0001);
-    const view = activeView();
-    const key = [sceneIndex, stageIndex, index, horizon, view, arChoice, arProgress].join('/');
+    const key = [sceneIndex, stageIndex, index, horizon, selected, arChoice, arProgress].join('/');
     if (key === lastDraw && !force) return;
     lastDraw = key;
     const selection = stage();
     const record = frameAt(scene(), index, { trackHistory: selection.layer === 'tracking' });
-    if (view === 'map') {
-      drawGraph(road, record, { ...selection, horizon, focusHorizon: true, maxForward: scenes[sceneIndex].maxForward, showActorLabels: false });
-    } else {
-      const egoRoute = isArStage() ? { action: arChoice ?? record.event.lateral, progress: arProgress, example: arChoice !== null } : undefined;
-      drawRoad(road, record, { ...selection, horizon, showActorLabels: false, cameraEvidenceOnly: true, egoRoute });
+    visibleActors = record.actors.filter(insideForwardRoi);
+    const selectedIndex = visibleActors.findIndex(actor => actor.id === selected);
+    if (selectedIndex < 0 && selected !== null) {
+      selected = null;
+      updateStage();
     }
+    const egoRoute = isArStage() ? { action: arChoice ?? record.event.lateral, progress: arProgress, example: arChoice !== null } : undefined;
+    const options = { ...selection, horizon, selected, egoRoute };
+    const boxes = drawRoad(road, record, { ...options, paired: true, showActorLabels: false, cameraEvidenceOnly: true });
+    const positions = drawPairedMap(map, record, { ...options, maxForward: scenes[sceneIndex].maxForward });
+    updateVehicles({
+      actors: boxes.map(box => ({ box })),
+      topview: { actors: visibleActors.map(({ name, color, x, z }) => ({ name, color, xy: [z, -x] })) },
+    }, positions, selectedIndex < 0 ? null : selectedIndex);
     if (readout) updateReadout(record);
   }
 
@@ -292,6 +294,7 @@ function setup(root, catalogue) {
     sceneTime = 0;
     stageTime = 0;
     seeking = false;
+    selected = null;
     arChoice = null;
     arProgress = 1;
   }
@@ -320,6 +323,24 @@ function setup(root, catalogue) {
     arAnimation = requestAnimationFrame(move);
   }
 
+  function selectVehicle(index) {
+    const target = visibleActors[index]?.id ?? null;
+    if (selected === null && target === null) return;
+    selected = selected === target ? null : target;
+    playback = 'manual';
+    if (arAnimation !== null) {
+      cancelAnimationFrame(arAnimation);
+      arAnimation = null;
+    }
+    if (selected !== null && !stage().forecast && !isArStage()) {
+      stageIndex = fusionStage;
+      stageTime = 0;
+    }
+    updateStage();
+    updatePlayback();
+    draw(true);
+  }
+
   function selectArDirection(action) {
     playback = 'manual';
     arChoice = action;
@@ -335,6 +356,7 @@ function setup(root, catalogue) {
     playback = 'manual';
     stageIndex = index;
     stageTime = 0;
+    if (!stage().forecast && !isArStage()) selected = null;
     updateStage();
     updatePlayback();
     renderArDirection();
@@ -388,7 +410,8 @@ function setup(root, catalogue) {
   });
 
   get('poster').hidden = true;
-  for (const part of [road, sceneList, stageList, get('controls'), details]) part.hidden = false;
+  root.dataset.dual = 'true';
+  for (const part of [road, get('map-panel'), sceneList, stageList, get('controls'), details]) part.hidden = false;
   updateScene();
   updateStage();
   updateControls();

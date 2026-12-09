@@ -33,7 +33,7 @@
       "scope": "frame_analysis",
       "path": "data/replay/prevention-gap-change/frame-analysis.json",
       "status": "APPROVED_FOR_INTERNET",
-      "sha256": "67cd47e2caaa34b0bb7f6a8aab7c2ad354bc98a771e94e86bc5532e6bd29f393",
+      "sha256": "0bcefaf4c37795c1e5a684d21b744031a9d402a9dfa6f2ff6dabaf9700ce149c",
       "license": "CC BY-NC-SA 4.0",
       "attribution": "The PREVENTION Dataset · INVETT Research Group, Universidad de Alcalá · VLS 시각화 및 비식별 편집",
       "approvalRef": "https://prevention-dataset.uah.es/ · CC BY-NC-SA 4.0 · 공개 VLS LK 및 전방·탑뷰 시연 요청 (2026-12-09)"
@@ -51,7 +51,7 @@
       "scope": "frame_analysis",
       "path": "data/replay/prevention-lane-keeping/frame-analysis.json",
       "status": "APPROVED_FOR_INTERNET",
-      "sha256": "bc9ea5ca9817f2cc9c47c4a7853d3b6462964133d045b67e3e667e5be32bcc79",
+      "sha256": "429afd84f043974ff474d3b1e440fb62e6da350c337839e496dcbcfc0a57b81b",
       "license": "CC BY-NC-SA 4.0",
       "attribution": "The PREVENTION Dataset · INVETT Research Group, Universidad de Alcalá · VLS 시각화 및 비식별 편집",
       "approvalRef": "https://prevention-dataset.uah.es/ · CC BY-NC-SA 4.0 · 공개 VLS LK 및 전방·탑뷰 시연 요청 (2026-12-09)"

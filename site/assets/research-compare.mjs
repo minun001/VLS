@@ -1,6 +1,7 @@
 import {
   cameraStages as stages, createTopview, createVehiclePicker, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
-} from './research-prevention.mjs?v=5';
+} from './research-prevention.mjs?v=6';
+import { fillDepthScale } from './research-depth.mjs?v=1';
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -26,6 +27,9 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
   const views = get('views');
   const horizons = get('horizons');
   const roadLabel = get('road-label');
+  const depthToggle = get('depth');
+  const depthScale = get('depth-scale');
+  fillDepthScale(depthScale, '도로 평면과 ROI 차량의 전방 거리', true);
   const mapCount = get('map-count');
   const vehicleList = get('vehicles');
   const mapCanvas = get('map');
@@ -38,6 +42,7 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
   let stageTime = 0;
   let frameTime = 0;
   let original = false;
+  let depthOverride = null;
   let automatic = !motion.matches;
   let stepping = false;
   let ready = false;
@@ -54,6 +59,7 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
   const updateVehicles = createVehiclePicker(canvas, mapCanvas, vehicleList, focusVehicle);
 
   const isPlaying = () => nativeClock ? !video.paused : stepping;
+  const showDepth = () => depthOverride ?? stages[stageIndex].key === 'distance';
 
   function button(text, listener) {
     const item = document.createElement('button');
@@ -69,7 +75,8 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
     draw();
   }));
   horizons.append(...horizonButtons);
-  const stageButtons = stages.map(({ name }, index) => button(name, () => {
+  const stageButtons = stages.map(({ name, key }, index) => button(name, () => {
+    if (key === 'distance') depthOverride = null;
     pendingPlay = false;
     automatic = false;
     original = false;
@@ -88,7 +95,10 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
       (key === 'dtgca' ? ' · +' + horizon + '초' : ''));
     horizons.hidden = key !== 'dtgca';
     horizonButtons.forEach((control, index) => control.setAttribute('aria-pressed', String(horizon === predictionTimes[index])));
-    const shown = original ? entries.filter(([shape]) => shape !== 'range') : entries;
+    const colored = showDepth();
+    depthToggle.setAttribute('aria-pressed', String(colored));
+    depthScale.hidden = !colored;
+    const shown = colored ? entries.filter(([shape]) => shape !== 'fill') : entries;
     legend.replaceChildren(...shown.map(([shape, color, label]) => {
       const entry = document.createElement('li');
       const swatch = document.createElement('i');
@@ -111,16 +121,17 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
     if (!ready || lastDecoded === null) return;
     const frame = lastDecoded;
     const stage = stages[stageIndex];
-    const key = [frame, stageIndex, original, horizon, focused].join('/');
+    const colored = showDepth();
+    const key = [frame, stageIndex, original, horizon, focused, colored].join('/');
     if (key === lastRender) return;
     lastRender = key;
     const record = timeline[frame];
     context.drawImage(sourceFrame, 0, 0);
-    if (!original) drawVerifiedLayers(canvas, context, record, stage.key, horizon, masks.get(record.first), [], focused);
-    const mapKey = [frame, stage.key, horizon, focused, mapCanvas.clientWidth].join('/');
+    if (!original) drawVerifiedLayers(canvas, context, record, stage.key, horizon, masks.get(record.first), [], focused, colored);
+    const mapKey = [frame, stage.key, horizon, focused, colored, mapCanvas.clientWidth].join('/');
     if (mapKey !== lastTopview) {
       lastTopview = mapKey;
-      mapPoints = drawTopview(record, stage.key, horizon, focused);
+      mapPoints = drawTopview(record, stage.key, horizon, focused, colored);
     }
 
     const mapNodes = record.topview.actors.filter(actor => actor.xy).length;
@@ -254,6 +265,12 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
     updateStage();
     draw();
   });
+  depthToggle.addEventListener('click', () => {
+    depthOverride = !showDepth();
+    if (depthOverride) original = false;
+    updateStage();
+    draw();
+  });
   auto.addEventListener('click', () => {
     automatic = !automatic;
     if (automatic) stageTime = 0;
@@ -274,6 +291,7 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
     pendingPlay = false;
     pausePlayback();
     toggle.disabled = true;
+    depthToggle.disabled = true;
     play.disabled = true;
     slider.disabled = true;
     readout.hidden = true;
@@ -308,6 +326,7 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
     play.disabled = false;
     slider.disabled = false;
     toggle.disabled = false;
+    depthToggle.disabled = false;
     updatePlayback();
     playWhenVisible();
   });

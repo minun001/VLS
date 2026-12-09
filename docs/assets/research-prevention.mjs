@@ -1,4 +1,5 @@
 import { publicMedia, publicStudyScenes } from './site.js?v=4';
+import { depthColor, roadDepthMask, topDepthMask } from './research-depth.mjs?v=1';
 
 export const predictionTimes = [1, 3, 5];
 export const layerColors = {
@@ -11,12 +12,11 @@ const edgeLegend = [
   ['dash', layerColors.ego, '그 외 Ego 관측'],
   ['line', layerColors.vehicle, '주변 차량쌍 관측'],
 ];
-const distanceLegend = ['range', '', '저장 전방 거리 · 가까움 → 멂'];
 export const cameraStages = [
   { key: 'roi', name: '도로 ROI', detail: '저장된 도로 영역과 ROI 차량의 하단 접점입니다.',
     legend: [...roadLegend, ['dot', layerColors.roi, 'ROI 차량']], showRoiCount: true },
-  { key: 'distance', name: '차량 깊이', detail: 'ROI 차량의 저장 전방 거리(model-m)를 표시합니다.',
-    legend: [...roadLegend, distanceLegend] },
+  { key: 'distance', name: '차량 깊이', detail: '도로 평면을 색으로, ROI 차량의 저장 전방 거리를 숫자로 표시합니다.',
+    legend: roadLegend },
   { key: 'topview', name: 'Top View', detail: 'Road View의 ROI 차량과 Ego 차로 경계를 같은 좌표계로 맞춥니다.',
     legend: [...roadLegend, ['dot', layerColors.roi, '같은 색은 같은 프레임의 차량']] },
   { key: 'observed', name: '관측 TKG', detail: '같은 프레임의 Ego 기준점과 차량 하단 접점을 연결합니다.',
@@ -51,6 +51,7 @@ export async function loadPreventionReplay(id) {
   for (const record of frames) {
     if (record.first !== timeline.length || !Number.isSafeInteger(record.count) || record.count < 1 ||
         !record.roiMask.startsWith('data:image/webp;base64,') || record.actors.length !== record.topview?.actors.length ||
+        record.depthPlane?.length !== 2 || !record.depthPlane.every(row => row.length === 3 && row.every(Number.isFinite)) ||
         timeline.length + record.count > layout.frameCount) {
       throw new Error('확인된 ROI와 영상 프레임이 일치하지 않습니다.');
     }
@@ -85,6 +86,7 @@ export function drawSourceFrame(video, canvas, context, layout) {
 export function createVehiclePicker(road, map, choices, onSelect) {
   let record = null;
   let mapPoints = null;
+  let choiceKey = '';
 
   function pointer(event, canvas) {
     const { left, top, width, height } = canvas.getBoundingClientRect();
@@ -128,16 +130,17 @@ export function createVehiclePicker(road, map, choices, onSelect) {
   });
 
   return function update(next, points, focused = null) {
-    mapPoints = next ? points : null;
-    if (record !== next) {
-      record = next;
-      choices.hidden = !record;
-      choices.replaceChildren(...(record?.topview.actors ?? []).flatMap((actor, index) => {
+    record = next;
+    mapPoints = record ? points : null;
+    const actors = record?.topview.actors ?? [];
+    const key = JSON.stringify(actors.map(actor => actor.xy ? [actor.name, actor.color] : null));
+    if (key !== choiceKey) {
+      choiceKey = key;
+      choices.hidden = !actors.some(actor => actor.xy);
+      choices.replaceChildren(...actors.flatMap((actor, index) => {
         if (!actor.xy) return [];
         const control = document.createElement('button');
         control.type = 'button';
-        control.textContent = actor.name + ' · ' + actor.xy[0].toFixed(1);
-        control.title = '전방 거리 ' + actor.xy[0].toFixed(1) + ' model-m';
         control.dataset.vehicle = String(index);
         control.style.setProperty('--vehicle-color', actor.color);
         control.addEventListener('click', () => onSelect(index));
@@ -145,7 +148,13 @@ export function createVehiclePicker(road, map, choices, onSelect) {
       }));
     }
     for (const choice of choices.children) {
-      choice.setAttribute('aria-pressed', String(Number(choice.dataset.vehicle) === focused));
+      const index = Number(choice.dataset.vehicle);
+      const actor = actors[index];
+      const distance = actor.xy[0].toFixed(1);
+      const title = actor.name + ' · ' + distance;
+      if (choice.textContent !== title) choice.textContent = title;
+      choice.title = '전방 거리 ' + distance + ' model-m';
+      choice.setAttribute('aria-pressed', String(index === focused));
     }
   };
 }
@@ -204,7 +213,7 @@ export function createTopview(canvas, records, { integrated = false, groundMasks
     context.fill();
     context.stroke();
   }
-  return function draw(record, stage, horizon, focused = null) {
+  return function draw(record, stage, horizon, focused = null, showDepth = false) {
     const { actors, prediction, ground } = record.topview;
     const future = stage === 'trajectory' || stage === 'dtgca';
     const observed = stage === 'observed';
@@ -222,7 +231,8 @@ export function createTopview(canvas, records, { integrated = false, groundMasks
     if (ground && groundMask?.complete && groundMask.naturalWidth) {
       const [left, top] = project([ground.forward, ground.side]);
       const [right, bottom] = project([0, -ground.side]);
-      context.drawImage(groundMask, left, top, right - left, bottom - top);
+      context.drawImage(showDepth ? topDepthMask(record, groundMask) : groundMask,
+        left, top, right - left, bottom - top);
     }
     context.font = '600 16px system-ui, sans-serif';
     context.fillStyle = '#c4d2dc';
@@ -279,7 +289,17 @@ export function createTopview(canvas, records, { integrated = false, groundMasks
         context.lineWidth = 1.6;
         context.stroke();
       }
-      if (positions[index]) dot(positions[index], actor.color);
+      if (positions[index]) {
+        dot(positions[index], actor.color);
+        const distance = record.actors[index].forward;
+        if (showDepth && Number.isFinite(distance)) {
+          context.beginPath();
+          context.arc(...positions[index], 6.6, 0, Math.PI * 2);
+          context.lineWidth = 2.2;
+          context.strokeStyle = depthColor(distance);
+          context.stroke();
+        }
+      }
       if (futurePositions[index]) {
         context.globalAlpha = forecastNeighbors.has(index) ? .92 : focusOpacity(focused, index);
         dot(futurePositions[index], actor.color, true);
@@ -305,12 +325,13 @@ export function createTopview(canvas, records, { integrated = false, groundMasks
   };
 }
 
-function badge(context, labels, text, [x, y], color, scale, side = 1) {
+function badge(context, labels, text, [x, y], color, scale, side = 1, swatch = null) {
   const { width, height } = context.canvas;
   context.font = '600 ' + 10 * scale + 'px system-ui, sans-serif';
   context.textBaseline = 'middle';
   const padding = 4 * scale;
-  const w = context.measureText(text).width + 2 * padding;
+  const swatchWidth = swatch ? 6 * scale : 0;
+  const w = context.measureText(text).width + 2 * padding + swatchWidth;
   const h = 13 * scale;
   for (const [direction, vertical] of [[side, -h - padding], [-side, -h - padding], [side, padding], [-side, padding]]) {
     const left = Math.max(0, Math.min(width - w, x + (direction > 0 ? padding : -w - padding)));
@@ -320,22 +341,26 @@ function badge(context, labels, text, [x, y], color, scale, side = 1) {
     labels.push({ left, top, w, h });
     context.fillStyle = '#112333ef';
     context.fillRect(left, top, w, h);
+    if (swatch) {
+      context.fillStyle = swatch;
+      context.fillRect(left + padding, top + 3 * scale, 3 * scale, h - 6 * scale);
+    }
     context.fillStyle = color;
-    context.fillText(text, left + padding, top + h / 2);
+    context.fillText(text, left + padding + swatchWidth, top + h / 2);
     return;
   }
 }
 
-export function drawVerifiedLayers(canvas, context, record, layer, horizon, roi, evidence = [], focused = null) {
+export function drawVerifiedLayers(canvas, context, record, layer, horizon, roi, evidence = [], focused = null,
+  showDepth = layer === 'distance') {
   const { width, height } = canvas;
   const scale = Math.max(1, width / (canvas.clientWidth || width));
   const project = ([x, y]) => [x * width, y * height];
   const ego = project(record.ego);
   const actorPoints = record.actors.map(actor => project(actor.point));
   const hasEdges = layer === 'observed' || layer === 'dtgca';
-  const hasDistances = layer === 'distance' || layer === 'dtgca';
+  const hasDistances = showDepth || layer === 'distance' || layer === 'dtgca';
   const ink = '#132432';
-  const rangeColors = ['#ffc377', '#78d3ba', '#91bafa', '#c6abf4'];
   const labels = [];
   function line(points, color, weight = 1.6, dashed = false) {
     if (points.length < 2) return;
@@ -370,7 +395,9 @@ export function drawVerifiedLayers(canvas, context, record, layer, horizon, roi,
   }
   context.lineCap = 'round';
   context.lineJoin = 'round';
-  if (roi?.complete && roi.naturalWidth) context.drawImage(roi, 0, 0, width, height);
+  const depthLayer = showDepth ? roadDepthMask(record, roi) : null;
+  if (depthLayer) context.drawImage(depthLayer, 0, 0, width, height);
+  else if (roi?.complete && roi.naturalWidth) context.drawImage(roi, 0, 0, width, height);
   for (const lane of record.topview.ground?.lanes ?? []) {
     const points = lane.camera.map(project);
     line(points, '#132432d9', 3.2);
@@ -419,12 +446,11 @@ export function drawVerifiedLayers(canvas, context, record, layer, horizon, roi,
   const observationNeighbors = focusedNeighbors(focused, hasEdges ? record.observation : []);
   for (const [index, actor] of record.actors.entries()) {
     const point = actorPoints[index];
-    const forward = actor.forward;
-    const range = Number.isFinite(forward);
-    const tint = range ? rangeColors[Math.min(3, Math.floor(forward / 20))] : '#b8c9cf';
+    const tint = showDepth && Number.isFinite(actor.forward) ? depthColor(actor.forward) : null;
     const actorColor = record.topview.actors[index].color;
     context.globalAlpha = observationNeighbors.has(index) ? .73 : focusOpacity(focused, index);
-    marker(point, layer === 'distance' && !record.topview.ground ? tint : actorColor);
+    if (tint) marker(point, tint, 5.5, true);
+    marker(point, actorColor);
     if (futureEndpoints[index]) {
       const endpoint = project(futureEndpoints[index].point);
       context.globalAlpha = forecastNeighbors.has(index) ? .92 : focusOpacity(focused, index);
@@ -450,11 +476,15 @@ export function drawVerifiedLayers(canvas, context, record, layer, horizon, roi,
     annotate('Ego', ego, '#e1f4ff');
   }
   if (hasDistances) {
-    for (const [index, { forward }] of record.actors.entries()) {
-      if (!Number.isFinite(forward)) continue;
+    const byDistance = record.actors.flatMap((actor, index) => Number.isFinite(actor.forward) ? [{ actor, index }] : [])
+      .sort((a, b) => (b.index === focused) - (a.index === focused) || a.actor.forward - b.actor.forward);
+    for (const { actor: { forward, depthDelta }, index } of byDistance) {
       context.globalAlpha = focusOpacity(focused, index);
-      const tint = rangeColors[Math.min(3, Math.floor(forward / 20))];
-      annotate(forward.toFixed(forward < 1 ? 2 : 1), actorPoints[index], layer === 'distance' ? tint : '#eef6fa', -1);
+      let text = forward.toFixed(1);
+      if (showDepth && Number.isFinite(depthDelta) && Math.abs(depthDelta) >= .05) {
+        text += ' (' + (depthDelta < 0 ? '−' : '+') + Math.abs(depthDelta).toFixed(1) + ')';
+      }
+      badge(context, labels, text, actorPoints[index], '#eef6fa', scale, -1, showDepth ? depthColor(forward) : null);
     }
   }
   context.restore();

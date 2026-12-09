@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="PREVENTION 전방 RGB, 시공간 교통 그래프, 미래 차량 예측 및 근거 평가를 연결하는 VLS 연구의 범위입니다."><title>Research — VLS</title><link rel="icon" href="/VLS/assets/favicon.png" type="image/png"><link rel="stylesheet" href="/VLS/assets/site.css"><link rel="stylesheet" href="/VLS/assets/research-replay.css?v=12"><script type="module" src="/VLS/assets/site.js?v=4"></script><script type="module" src="/VLS/assets/research-replay.mjs?v=7"></script><script type="module" src="/VLS/assets/research-compare.mjs?v=7"></script><script type="module" src="/VLS/assets/research-decision.mjs?v=9"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="PREVENTION 전방 RGB, 시공간 교통 그래프, 미래 차량 예측 및 근거 평가를 연결하는 VLS 연구의 범위입니다."><title>Research — VLS</title><link rel="icon" href="/VLS/assets/favicon.png" type="image/png"><link rel="stylesheet" href="/VLS/assets/site.css"><link rel="stylesheet" href="/VLS/assets/research-replay.css?v=13"><script type="module" src="/VLS/assets/site.js?v=4"></script><script type="module" src="/VLS/assets/research-replay.mjs?v=8"></script><script type="module" src="/VLS/assets/research-compare.mjs?v=8"></script><script type="module" src="/VLS/assets/research-decision.mjs?v=10"></script></head>
 <body class="page-research"><a class="skip" href="#main">본문으로 이동</a><header class="site-header"><div class="shell site-bar"><a class="wordmark" href="/VLS/" aria-label="VLS 홈"><span class="wordmark-sign" aria-hidden="true"></span>VLS</a><nav class="site-nav" aria-label="주요 페이지" lang="en"><a href="/VLS/">Overview</a><a href="/VLS/technology/">Technology</a><a href="/VLS/experience/">Experience</a><a href="/VLS/research/" aria-current="page">Research</a></nav></div></header>
 <main id="main" class="research-main">
   <div class="shell research-lead">
@@ -27,6 +27,7 @@
               <span data-decision-speed></span>
             </div>
           </div>
+          <div class="research-depth-scale research-road-depth" data-decision-depth-scale hidden></div>
           <figcaption class="research-player-context"><p data-decision-detail hidden></p><span data-decision-source>PREVENTION 전방 영상</span></figcaption>
         </figure>
         <div class="research-player-controls">
@@ -40,6 +41,7 @@
           <div class="research-compare-stages" data-decision-stages role="group" aria-label="Ego 판단까지의 연구 단계"></div>
           <div class="research-decision-options">
             <button type="button" data-decision-peek aria-pressed="false" hidden>같은 프레임의 원본</button>
+            <button type="button" class="research-depth-toggle" data-decision-depth aria-pressed="false" disabled>깊이 색상</button>
             <div class="research-decision-horizons" data-decision-horizons role="group" aria-label="미래 시점" hidden></div>
           </div>
         </div>
@@ -47,9 +49,9 @@
       <figure class="research-comparison-map" data-decision-map-panel hidden>
         <div class="research-view-label"><b lang="en">Top View</b> <span data-decision-map-count aria-label="Top View에 표시 가능한 ROI 차량 수"></span></div>
         <canvas class="research-map-screen" data-decision-map width="450" height="620" role="img" aria-label="같은 기준 프레임의 Top View"></canvas>
-        <figcaption class="research-decision-map-caption">
+        <figcaption class="research-map-caption">
           <ul class="research-compare-legend" aria-label="Top View 범례">
-            <li><i class="research-compare-swatch" style="--swatch: #59d9ad" aria-hidden="true"></i>도로 ROI</li>
+            <li data-decision-roi-key><i class="research-compare-swatch" style="--swatch: #59d9ad" aria-hidden="true"></i>도로 ROI</li>
             <li><i class="research-compare-swatch" data-shape="line" style="--swatch: #f2d88e" aria-hidden="true"></i>Ego 차로 경계</li>
             <li data-decision-forecast-key hidden><i class="research-compare-swatch" data-shape="dash" style="--swatch: #d6b6ff" aria-hidden="true"></i>예측 엣지</li>
           </ul>
@@ -69,6 +71,7 @@
             <canvas data-compare-canvas width="832" height="260" role="img" aria-label="동일 시각의 PREVENTION 장면"></canvas>
             <p data-compare-loading role="status">비교 영상을 불러오는 중입니다.</p>
           </div>
+          <div class="research-depth-scale research-road-depth" data-compare-depth-scale hidden></div>
           <div class="research-compare-readout" data-compare-readout hidden>
             <ul class="research-compare-legend" data-compare-legend aria-label="영상 표시 범례" hidden></ul>
             <span class="research-compare-roi-count" data-compare-roi-count hidden></span>
@@ -77,6 +80,7 @@
         </figure>
         <div class="research-player-controls">
           <div class="research-compare-toolbar">
+            <button type="button" class="research-depth-toggle" data-compare-depth aria-pressed="false" disabled>깊이 색상</button>
             <button class="research-compare-switch" type="button" role="switch" aria-label="원본 영상 보기" aria-checked="false" data-compare-switch disabled>
               <span aria-hidden="true">Road View 적용</span><span class="research-compare-switch-track" aria-hidden="true"></span><span aria-hidden="true">원본</span>
             </button>
@@ -102,51 +106,63 @@
   </section>
   <section class="shell research-block" id="representation" aria-labelledby="representation-heading">
     <h2 class="research-block-title" id="representation-heading">VLS 방법론 시연</h2>
-    <div class="research-player research-replay" data-research-replay>
-      <figure class="research-replay-figure">
-        <div class="research-replay-screen">
-          <img data-replay-poster src="/VLS/assets/flow-perceive.webp" alt="전방 교통을 관측하는 VLS 자체 제작 시연" width="1280" height="720" loading="lazy">
-          <canvas data-replay-road width="1280" height="540" role="img" aria-label="설명용 교통 장면" hidden></canvas>
-          <div class="research-decision-ar research-maneuver-ar" data-replay-ar hidden>
-            <div class="research-maneuver-meta">
-              <span data-replay-ar-mode>Ego · 장면 판단</span>
-              <span class="research-maneuver-status" data-replay-ar-status hidden></span>
-            </div>
-            <div class="research-maneuver-cue">
-              <span data-replay-ar-arrow aria-hidden="true"></span>
-              <strong data-replay-action></strong>
+    <div class="research-player research-replay research-views research-comparison-layout" data-research-replay>
+      <div class="research-comparison-road">
+        <figure class="research-replay-figure">
+          <div class="research-view-label"><b lang="en">Road View</b></div>
+          <div class="research-replay-screen">
+            <img data-replay-poster src="/VLS/assets/flow-perceive.webp" alt="전방 교통을 관측하는 VLS 자체 제작 시연" width="1280" height="720" loading="lazy">
+            <canvas data-replay-road width="1280" height="540" role="img" aria-label="설명용 교통 장면" hidden></canvas>
+            <div class="research-decision-ar research-maneuver-ar" data-replay-ar hidden>
+              <div class="research-maneuver-meta">
+                <span data-replay-ar-mode>Ego · 장면 판단</span>
+                <span class="research-maneuver-status" data-replay-ar-status hidden></span>
+              </div>
+              <div class="research-maneuver-cue">
+                <span data-replay-ar-arrow aria-hidden="true"></span>
+                <strong data-replay-action></strong>
+              </div>
             </div>
           </div>
-        </div>
-        <figcaption class="research-player-context"><p data-replay-description hidden></p><span>설명용 시연 · 사전 구성</span></figcaption>
-      </figure>
-      <ul class="research-decision-actors" data-replay-moves aria-label="설명용 주변 차량의 5초 후 기동" hidden></ul>
-      <div class="research-player-controls">
-        <div class="research-replay-ar-options" data-replay-ar-options role="group" aria-label="Ego AR 방향" hidden></div>
-        <div class="research-replay-scenes" data-replay-scenes role="group" aria-label="시연 장면" hidden></div>
-        <div class="research-replay-controls" data-replay-controls hidden>
-          <button type="button" data-replay-play>전체 흐름 재생</button>
-          <label class="research-replay-seek">
-            <span>시각</span>
-            <input data-replay-time type="range" min="0" max="1" step="0.01" value="0">
-          </label>
-          <output data-replay-time-label aria-live="off">0.0초</output>
-        </div>
-        <div class="research-replay-steps" data-replay-steps aria-label="VLS 방법론 단계" hidden></div>
-        <div class="research-replay-options">
-          <div class="research-decision-horizons" data-replay-views role="group" aria-label="시연 보기 방향" hidden></div>
+          <div class="research-depth-scale research-road-depth" data-replay-depth-scale hidden></div>
+          <figcaption class="research-player-context"><p data-replay-description hidden></p><span>설명용 시연 · 사전 구성</span></figcaption>
+        </figure>
+        <ul class="research-decision-actors" data-replay-moves aria-label="설명용 주변 차량의 5초 후 기동" hidden></ul>
+        <div class="research-player-controls">
+          <div class="research-replay-ar-options" data-replay-ar-options role="group" aria-label="Ego AR 방향" hidden></div>
+          <div class="research-replay-scenes" data-replay-scenes role="group" aria-label="시연 장면" hidden></div>
+          <div class="research-replay-controls" data-replay-controls hidden>
+            <button type="button" data-replay-play>전체 흐름 재생</button>
+            <label class="research-replay-seek">
+              <span>시각</span>
+              <input data-replay-time type="range" min="0" max="1" step="0.01" value="0">
+            </label>
+            <output data-replay-time-label aria-live="off">0.0초</output>
+          </div>
+          <div class="research-replay-steps" data-replay-steps aria-label="VLS 방법론 단계" hidden></div>
           <div class="research-decision-horizons" data-replay-horizons role="group" aria-label="설명용 예측 시점" hidden></div>
+          <ul class="research-replay-legend" data-replay-legend aria-label="표시 범례" hidden></ul>
+          <details class="research-replay-details" data-replay-details hidden>
+            <summary>시연 값 보기</summary>
+            <dl data-replay-record></dl>
+            <div class="research-replay-plots" data-replay-plots hidden>
+              <canvas data-replay-gap width="480" height="260" role="img" aria-label="주변 차량쌍의 관측 구간과 미래 구간 간격 변화"></canvas>
+            </div>
+          </details>
         </div>
-        <ul class="research-replay-legend" data-replay-legend aria-label="표시 범례" hidden></ul>
-        <details class="research-replay-details" data-replay-details hidden>
-          <summary>시연 값 보기</summary>
-          <dl data-replay-record></dl>
-          <div class="research-replay-plots" data-replay-plots hidden>
-            <canvas data-replay-graph width="480" height="260" role="img" aria-label="현재 기준 시각으로 재구성한 Top View 교통 관계"></canvas>
-            <canvas data-replay-gap width="480" height="260" role="img" aria-label="주변 차량쌍의 관측 구간과 미래 구간 간격 변화"></canvas>
-          </div>
-        </details>
       </div>
+      <figure class="research-comparison-map" data-replay-map-panel hidden>
+        <div class="research-view-label"><b lang="en">Top View</b></div>
+        <canvas class="research-map-screen" data-replay-map width="450" height="620" role="img" aria-label="설명용 시연 · Top View"></canvas>
+        <figcaption class="research-map-caption">
+          <ul class="research-compare-legend" aria-label="Top View 범례">
+            <li><i class="research-compare-swatch" data-shape="line" style="--swatch: #8df4c6" aria-hidden="true"></i>도로 ROI</li>
+            <li><i class="research-compare-swatch" data-shape="line" style="--swatch: #f2d88e" aria-hidden="true"></i>Ego 차로 경계</li>
+            <li data-replay-forecast-key hidden><i class="research-compare-swatch" data-shape="dash" style="--swatch: #c6a5ee" aria-hidden="true"></i>예측 엣지</li>
+          </ul>
+          <div class="research-compare-vehicles" role="group" aria-label="두 화면에서 같은 차량 선택" data-replay-vehicles hidden></div>
+        </figcaption>
+      </figure>
     </div>
   </section>
   <section class="paper-section research-overview" id="dataset" aria-labelledby="dataset-heading">
@@ -163,7 +179,7 @@
           <div>
             <h3>관측과 예측</h3>
             <p>DTGCA는 20개 시점의 관측 특징으로 궤적과 기동을 예측합니다. VLM은 전방 RGB 10장과 관측·예측 TKG를 함께 해석합니다.</p>
-            <p>깊이는 영상에서 추정한 표면 깊이입니다. Top View의 차량 간격은 모델 좌표 단위인 <b>model-m</b>으로 표시합니다.</p>
+            <p>실제 영상의 색상은 도로 평면과 ROI 차량의 전방 거리를 나타냅니다. 전방 거리와 Top View의 차량 간격은 <b>model-m</b>을 사용합니다.</p>
             <figure class="research-reference-image">
               <img src="/VLS/assets/flow-explain.webp" alt="VLS 자체 제작 전방 화면과 관측·예측 그래프" width="1280" height="720" loading="lazy">
               <figcaption>VLS 자체 제작 시각화</figcaption>

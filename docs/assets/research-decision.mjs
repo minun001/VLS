@@ -1,6 +1,7 @@
 import {
   cameraStages, createTopview, createVehiclePicker, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
-} from './research-prevention.mjs?v=5';
+} from './research-prevention.mjs?v=6';
+import { fillDepthScale } from './research-depth.mjs?v=1';
 
 const stages = [
   { key: 'source', label: '원본 영상' },
@@ -55,6 +56,9 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
   const horizons = get('horizons');
   const vehicles = get('vehicles');
   const detail = get('detail');
+  const depthToggle = get('depth');
+  const depthScale = get('depth-scale');
+  fillDepthScale(depthScale, '도로 평면과 ROI 차량의 전방 거리', true);
   const progress = get('progress');
   const ar = get('ar');
   const firstSource = document.createElement('canvas');
@@ -91,16 +95,20 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
   let frameRequest = null;
   let previousTick = null;
   let original = false;
+  let depthOverride = null;
   let focused = null;
   let lastMap = '';
   let mapPoints = null;
   const updateVehicles = createVehiclePicker(canvas, mapCanvas, vehicles, selectVehicle);
 
+  const showDepth = () => depthOverride ?? stages[current].key === 'distance';
+
   function renderMap(record, stage, time, selection = null) {
-    const key = [record.first, stage, time, selection, mapCanvas.clientWidth].join('/');
+    const colored = showDepth();
+    const key = [record.first, stage, time, selection, colored, mapCanvas.clientWidth].join('/');
     if (key !== lastMap) {
       lastMap = key;
-      mapPoints = drawMap(record, stage, time, selection);
+      mapPoints = drawMap(record, stage, time, selection, colored);
       const projected = record.topview.actors.filter(actor => actor.xy).length;
       mapCount.textContent = 'TKG 좌표 ' + projected + ' / ROI ' + record.actors.length + '대';
     }
@@ -110,8 +118,12 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
   function draw() {
     if (!ready) return;
     if (current === 0) {
-      if (video.readyState >= 2 && !video.seeking) drawSourceFrame(video, canvas, ctx, layout);
-      renderMap(timeline[decoded], 'topview', horizon);
+      const record = timeline[decoded];
+      if (video.readyState >= 2 && !video.seeking) {
+        drawSourceFrame(video, canvas, ctx, layout);
+        if (showDepth()) drawVerifiedLayers(canvas, ctx, record, 'distance', horizon, masks.get(record.first));
+      }
+      renderMap(record, 'topview', horizon);
       return;
     }
     if (!anchorReady) return;
@@ -120,7 +132,10 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
     const paired = focused !== null && (stage.future || showAr);
     ctx.drawImage(cachedSource, 0, 0);
     if (!original) {
-      if (paired) drawVerifiedLayers(canvas, ctx, anchor, 'dtgca', horizon, roiMask, [], focused);
+      const colored = showDepth();
+      if (paired || (showAr && colored)) {
+        drawVerifiedLayers(canvas, ctx, anchor, paired ? 'dtgca' : 'distance', horizon, roiMask, [], focused, colored);
+      }
       if (showAr && corridorImage?.complete && corridorImage.naturalWidth) {
         ctx.drawImage(corridorImage, 0, 0, canvas.width, canvas.height);
         for (const [x, y, half] of corridor.arrows) {
@@ -131,7 +146,7 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
         }
       }
       if (!paired || showAr) {
-        drawVerifiedLayers(canvas, ctx, anchor, stage.road, horizon, roiMask, reference.evidence, focused);
+        drawVerifiedLayers(canvas, ctx, anchor, stage.road, horizon, roiMask, reference.evidence, focused, colored);
       }
     }
     const points = renderMap(anchor, paired ? 'dtgca' : stage.map, horizon, focused);
@@ -180,6 +195,9 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
     peek.setAttribute('aria-pressed', String(original));
     ar.hidden = original || stage.key !== 'ar';
     horizons.hidden = !future;
+    depthToggle.setAttribute('aria-pressed', String(showDepth()));
+    depthScale.hidden = !showDepth();
+    get('roi-key').hidden = showDepth();
     get('forecast-key').hidden = !(stage.key === 'prediction' || stage.key === 'ar' || (stage.future && focused !== null));
     get('source').textContent = current === 0 ? 'PREVENTION 전방 영상' : 'PREVENTION · 기준 ' + sourceTime;
     get('position').textContent = current ? stage.label : '';
@@ -316,8 +334,9 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
     frameRequest = requestAnimationFrame(tick);
   }
 
-  const stageButtons = stages.map(({ label }, index) => {
+  const stageButtons = stages.map(({ label, key }, index) => {
     const control = button(label, () => {
+      if (key === 'distance') depthOverride = null;
       autoStart = false;
       stop('ready');
       visit(index);
@@ -345,6 +364,11 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
     original = !original;
     updateStage();
   });
+  depthToggle.addEventListener('click', () => {
+    depthOverride = !showDepth();
+    if (depthOverride) original = false;
+    updateStage();
+  });
   play.addEventListener('click', () => {
     if (playback === 'playing') stop('paused');
     else start(playback !== 'paused');
@@ -365,6 +389,7 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
     loading.hidden = false;
     loading.textContent = message;
     play.disabled = true;
+    depthToggle.disabled = true;
     stageButtons.forEach(item => { item.disabled = true; });
   }
 
@@ -381,6 +406,7 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
     get('views').dataset.dual = 'true';
     get('map-panel').hidden = false;
     play.disabled = false;
+    depthToggle.disabled = false;
     stageButtons.forEach(item => { item.disabled = false; });
     if (useDecodedClock) {
       const onFrame = (_now, metadata) => {
@@ -399,7 +425,11 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
     if (current === 0 && playback === 'playing') visit(1);
   });
   video.addEventListener('error', () => fail('PREVENTION 원본 영상을 열 수 없습니다.'));
-  roiMask.addEventListener('load', draw, { once: true });
+  for (const [first, mask] of masks) {
+    mask.addEventListener('load', () => {
+      if ((current === 0 ? timeline[decoded] : anchor).first === first) draw();
+    }, { once: true });
+  }
   for (const [first, mask] of groundMasks) {
     mask.addEventListener('load', () => {
       const active = current === 0 ? timeline[decoded] : anchor;
