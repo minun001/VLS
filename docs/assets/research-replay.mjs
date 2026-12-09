@@ -1,38 +1,65 @@
 import {
   actionLabels, drawInteraction, drawPairedMap, drawRoad, egoObservationLegend, egoObservationSummary,
   frameAt, illustrationScenes, insideForwardRoi, integratedLegend, scenarioManeuver,
-} from './visualization.mjs?v=7';
+} from './visualization.mjs?v=8';
 import { createVehiclePicker } from './research-prevention.mjs?v=9';
 import { fillDepthScale } from './research-depth.mjs?v=3';
 
-const stages = [
-  { label: '원본', layer: 'original', description: '' },
-  { label: '차량 관측', layer: 'tracking',
-    description: '상자는 현재 위치, 점은 최근 관측 위치입니다.',
-    legend: [['차량', '#8ed4ff'], ['관측 이력', '#61d4c6']] },
-  { label: '의미 분할', layer: 'segmentation', description: '',
-    legend: [['도로', '#34b9a9'], ['차량', '#d094ff'], ['하늘', '#88bdeb'], ['주변 배경', '#b58258']] },
-  { label: '도로 ROI', layer: 'roi', description: '차량의 도로 소속을 판단할 영역입니다.',
-    legend: [['도로 관심 영역', '#3cdaa0']] },
-  { label: '차선·차로', layer: 'lanes', description: 'Ego가 있는 차로를 강조합니다.',
-    legend: [['차선 경계와 차로 후보', '#f1c55d']] },
-  { label: '깊이 지도', layer: 'depth', description: '도로와 차량의 전방 거리를 같은 색상표로 표시합니다.' },
-  { label: '관측 TKG', layer: 'spatial', graphMode: 'observation', description: '차량 하단 중심을 기준으로 선행차를 구분합니다.',
-    legend: egoObservationLegend },
-  { label: '궤적·기동', layer: 'forecast', forecast: true, graphMode: 'none',
-    description: '끝점은 선택 시각의 위치입니다. 기동은 5초 후 차로를 기준으로 표시합니다.' },
-  { label: '예측 TKG', layer: 'prediction', forecast: true, graphMode: 'prediction',
-    description: '엣지는 선택한 미래 시각의 차량 위치끼리 연결합니다.',
-    legend: [['미래 차량쌍 관계', '#8ed4ff']] },
-  { label: 'DTGCA 통합 예시', layer: 'fusion', forecast: true, seconds: 3.3,
-    description: '깊이는 장면 거리(model-m)입니다. 빈 원은 선택 시점의 위치, 기동은 5초 후 차로를 나타냅니다.',
-    legend: integratedLegend },
-  { label: '언어 해석', layer: 'evidence', graphMode: 'evidence', description: '판단에 인용한 차량과 관계를 강조합니다.',
-    legend: [['해석 근거에 연결된 차량·관계', '#f6cb77', 'solid']] },
-  { label: 'Ego AR', layer: 'intelligence', description: 'Ego 대응의 조건과 보류 상태를 표시합니다.' },
+const categories = [
+  {
+    key: 'perception',
+    title: '도로와 차량의 깊이',
+    detail: '의미 분할로 도로를 구분한 뒤, ROI 안에서 차로 경계와 차량의 전방 거리를 확인합니다.',
+    imageLabel: '거리별 색상이 표시된 설명용 전방 도로와 차량',
+    imageLayer: 'depth',
+    stages: [
+      { label: '원본', layer: 'original', description: '' },
+      { label: '차량 관측', layer: 'tracking',
+        description: '상자는 현재 위치, 점은 최근 관측 위치입니다.',
+        legend: [['차량', '#8ed4ff'], ['관측 이력', '#61d4c6']] },
+      { label: '의미 분할', layer: 'segmentation', description: '',
+        legend: [['도로', '#34b9a9'], ['차량', '#d094ff'], ['하늘', '#88bdeb'], ['주변 배경', '#b58258']] },
+      { label: '도로 ROI', layer: 'roi', description: '차량의 도로 소속을 판단할 영역입니다.',
+        legend: [['도로 관심 영역', '#3cdaa0']] },
+      { label: '차선·차로', layer: 'lanes', description: 'Ego가 있는 차로를 강조합니다.',
+        legend: [['차선 경계와 차로 후보', '#f1c55d']] },
+      { label: '깊이 지도', layer: 'depth', description: '도로와 차량의 전방 거리를 같은 색상표로 표시합니다.' },
+    ],
+  },
+  {
+    key: 'observation',
+    title: '3초 후 궤적과 차량 관계',
+    detail: '관측 TKG로 Ego와 주변 차량의 관계를 구성합니다. DTGCA는 20개 시점의 관측 특징으로 궤적과 기동을 예측합니다.',
+    imageLabel: 'DTGCA 궤적과 3초 후 차량 간 예측 엣지가 표시된 전방 화면',
+    imageLayer: 'fusion',
+    stages: [
+      { label: '관측 TKG', layer: 'spatial', graphMode: 'observation', description: '차량 하단 중심을 기준으로 선행차를 구분합니다.',
+        legend: egoObservationLegend },
+      { label: '궤적·기동', layer: 'forecast', forecast: true, graphMode: 'none',
+        description: '끝점은 선택 시각의 위치입니다. 기동은 5초 후 차로를 기준으로 표시합니다.' },
+      { label: '예측 TKG', layer: 'prediction', forecast: true, graphMode: 'prediction',
+        description: '엣지는 선택한 미래 시각의 차량 위치끼리 연결합니다.',
+        legend: [['미래 차량쌍 관계', '#8ed4ff']] },
+      { label: 'DTGCA 통합 예시', layer: 'fusion', forecast: true, seconds: 3.3,
+        description: '깊이는 장면 거리(model-m)입니다. 빈 원은 선택 시점의 위치, 기동은 5초 후 차로를 나타냅니다.',
+        legend: integratedLegend },
+    ],
+  },
+  {
+    key: 'response',
+    title: 'Ego AR · LK 경로 예시',
+    detail: 'VLM은 전방 RGB 최대 10장과 관측·예측 TKG를 함께 해석합니다. 시연에서 LK·LLC·RLC의 도착 차로를 확인할 수 있습니다.',
+    imageLabel: 'Ego가 현재 차로에 도착하는 차로 유지 경로 예시',
+    imageLayer: 'intelligence',
+    stages: [
+      { label: '언어 해석', layer: 'evidence', graphMode: 'evidence', description: '판단에 인용한 차량과 관계를 강조합니다.',
+        legend: [['해석 근거에 연결된 차량·관계', '#f6cb77', 'solid']] },
+      { label: 'Ego AR', layer: 'intelligence', description: 'Ego 대응의 조건과 보류 상태를 표시합니다.' },
+    ],
+  },
 ];
-
-const groups = [['전방 인식과 공간', 0, 6], ['관측과 예측', 6, 10], ['해석과 대응', 10, 12]];
+const stages = categories.flatMap(category => category.stages.map(stage => ({ ...stage, category })));
+const firstStage = category => category ? stages.findIndex(stage => stage.category === category) : 0;
 const replayCases = [['surrounding-cut-in', '주변 차량 차로 변경'], ['closing-gap', '차량 간격 변화']];
 const horizons = [1, 3, 5];
 const moveLabels = { LK: 'LK · 차로 유지', LLC: 'LLC · 좌측 변경', RLC: 'RLC · 우측 변경' };
@@ -77,7 +104,10 @@ function setup(root, catalogue) {
   const stageList = get('steps');
   const sceneList = get('scenes');
   const seek = get('time');
-  const play = get('play');
+  const play = get('play-category');
+  const playAll = get('play');
+  const categoryButtons = [...get('categories').querySelectorAll('[data-replay-category]')];
+  const guideImage = get('guide-image');
   const details = get('details');
   const timeLabel = get('time-label');
   const description = get('description');
@@ -100,7 +130,9 @@ function setup(root, catalogue) {
   let horizon = 3;
   let sceneTime = 0;
   let stageTime = 0;
-  let playback = reducedMotion.matches ? 'manual' : 'playing';
+  let playback = 'manual';
+  let playbackCategory = null;
+  let guideKey = '';
   let inView = false;
   let lastTick = null;
   let loopId = null;
@@ -129,17 +161,29 @@ function setup(root, catalogue) {
   horizonList.append(...horizonButtons);
 
   sceneList.append(...sceneButtons);
-  for (const [title, first, last] of groups) {
-    const group = document.createElement('fieldset');
-    const buttons = document.createElement('div');
-    buttons.append(...stageButtons.slice(first, last));
-    group.append(element('legend', title), buttons);
-    stageList.append(group);
+  stageList.append(...stageButtons);
+  for (const button of categoryButtons) {
+    const category = categories.find(item => item.key === button.dataset.replayCategory);
+    button.addEventListener('click', () => selectStage(firstStage(category)));
   }
 
   function updateControls() {
-    play.textContent = { playing: '일시정지', paused: '이어서 재생', manual: '전체 흐름 재생' }[playback];
+    play.textContent = { playing: '일시정지', paused: '이어서 재생', manual: '범주 재생' }[playback];
     description.setAttribute('aria-live', playback === 'playing' ? 'off' : 'polite');
+  }
+
+  function updateGuide(category) {
+    const key = sceneIndex + '/' + category.key;
+    if (key === guideKey) return;
+    guideKey = key;
+    const record = frameAt(scene(), Math.floor(scene().duration * scene().fps / 3));
+    const egoRoute = category.key === 'response' ? { action: 'KEEP_LANE', progress: 1, example: true } : undefined;
+    drawRoad(guideImage, record, {
+      layer: category.imageLayer, horizon: 3, egoRoute, paired: true, showActorLabels: false, cameraEvidenceOnly: true,
+    });
+    guideImage.setAttribute('aria-label', category.imageLabel);
+    get('guide-heading').textContent = category.title;
+    get('guide-detail').textContent = category.detail;
   }
 
   function updateStage() {
@@ -164,7 +208,16 @@ function setup(root, catalogue) {
     arOptions.hidden = !showAr;
     directionButtons.forEach(({ action, control }) => control.setAttribute('aria-pressed', String(action === arChoice)));
     horizonButtons.forEach((button, index) => button.setAttribute('aria-pressed', String(horizons[index] === horizon)));
-    stageButtons.forEach((button, index) => button.setAttribute('aria-pressed', String(index === stageIndex)));
+    const { category } = selection;
+    for (const button of categoryButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.replayCategory === category.key));
+    }
+    stageButtons.forEach((button, index) => {
+      button.hidden = stages[index].category !== category;
+      button.setAttribute('aria-pressed', String(index === stageIndex));
+    });
+    updateGuide(category);
+    root.dataset.activeCategory = category.key;
     root.dataset.activeStage = selection.layer;
     root.dataset.activeHorizon = showForecast ? String(horizon) : '';
     const context = '설명용 시연 · ' + selection.label + (showForecast ? ' · +' + horizon + '초' : '');
@@ -239,7 +292,7 @@ function setup(root, catalogue) {
       updateStage();
     }
     const egoRoute = isArStage() ? { action: arChoice ?? record.event.lateral, progress: arProgress, example: arChoice !== null } : undefined;
-    const options = { ...selection, horizon, selected, egoRoute };
+    const options = { ...selection, horizon, selected, egoRoute, forecastForSelection: !!selection.forecast || isArStage() };
     const boxes = drawRoad(road, record, { ...options, paired: true, showActorLabels: false, cameraEvidenceOnly: true });
     const positions = drawPairedMap(map, record, { ...options, maxForward: scenes[sceneIndex].maxForward });
     updateVehicles({
@@ -261,8 +314,9 @@ function setup(root, catalogue) {
     if (!isArStage() && !seeking) sceneTime = (sceneTime + elapsed * .82) % scene().duration;
     stageTime += elapsed;
     if (stageTime >= duration) {
-      if (isArStage()) {
-        resetTimeline();
+      const next = stages[stageIndex + 1];
+      if (!next || (playbackCategory && next.category !== playbackCategory)) {
+        resetTimeline(firstStage(playbackCategory));
       } else {
         stageIndex += 1;
         stageTime -= duration;
@@ -289,8 +343,8 @@ function setup(root, catalogue) {
     if (playback === 'playing' && inView) loopId = requestAnimationFrame(tick);
   }
 
-  function resetTimeline() {
-    stageIndex = 0;
+  function resetTimeline(start) {
+    stageIndex = start;
     sceneTime = 0;
     stageTime = 0;
     seeking = false;
@@ -332,7 +386,7 @@ function setup(root, catalogue) {
       cancelAnimationFrame(arAnimation);
       arAnimation = null;
     }
-    if (selected !== null && !stage().forecast && !isArStage()) {
+    if (selected !== null && stage().category.key === 'observation' && !stage().forecast) {
       stageIndex = fusionStage;
       stageTime = 0;
     }
@@ -366,7 +420,7 @@ function setup(root, catalogue) {
     if (sceneIndex === index) return;
     sceneIndex = index;
     stopArAnimation();
-    resetTimeline();
+    resetTimeline(stageIndex);
     if (playback === 'paused') playback = 'manual';
     updateScene();
     updateStage();
@@ -374,21 +428,25 @@ function setup(root, catalogue) {
     draw(true);
   }
 
+  function startReplay(category) {
+    stopArAnimation();
+    playbackCategory = category;
+    playback = 'playing';
+    resetTimeline(firstStage(category));
+    updateStage();
+    updatePlayback();
+    draw(true);
+  }
+
   play.addEventListener('click', () => {
-    if (playback === 'playing') {
-      playback = 'paused';
-    } else {
-      const restart = playback === 'manual';
-      playback = 'playing';
-      if (restart) {
-        stopArAnimation();
-        resetTimeline();
-        updateStage();
-        draw(true);
-      }
+    if (playback === 'manual') {
+      startReplay(stage().category);
+      return;
     }
+    playback = playback === 'playing' ? 'paused' : 'playing';
     updatePlayback();
   });
+  playAll.addEventListener('click', () => startReplay(null));
   seek.addEventListener('input', () => {
     seeking = true;
     sceneTime = Number(seek.value);
@@ -409,13 +467,14 @@ function setup(root, catalogue) {
     updatePlayback();
   });
 
-  get('poster').hidden = true;
-  root.dataset.dual = 'true';
-  for (const part of [road, get('map-panel'), sceneList, stageList, get('controls'), details]) part.hidden = false;
+  get('loading').hidden = true;
+  get('views').dataset.dual = 'true';
+  for (const part of [road, get('map-panel'), get('controls'), get('options'), get('guide'), details]) part.hidden = false;
   updateScene();
   updateStage();
   updateControls();
   draw(true);
+  for (const button of categoryButtons) button.disabled = false;
 
   const observer = new IntersectionObserver(([entry]) => {
     inView = entry.isIntersecting;
@@ -433,7 +492,7 @@ if (replay) {
     })
     .then(source => setup(replay, illustrationScenes(source)))
     .catch(() => {
-      const note = replay.querySelector('[data-replay-description]');
+      const note = replay.querySelector('[data-replay-loading]');
       note.textContent = '시연을 불러오지 못했습니다.';
       note.hidden = false;
     });

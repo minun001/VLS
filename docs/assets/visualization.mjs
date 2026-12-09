@@ -557,11 +557,12 @@ function paintSpatialLayer(ctx, record, layer, roi) {
 
 export function drawRoad(canvas, record, {
   layer = 'intelligence', graphMode = 'all', horizon = 3, showHorizons = false,
-  showActorLabels = true, cameraEvidenceOnly = false, egoRoute, paired = false, selected = null,
+  showActorLabels = true, cameraEvidenceOnly = false, egoRoute, paired = false, selected = null, forecastForSelection = true,
 } = {}) {
   const ctx = canvas.getContext('2d');
   const integrated = layer === 'fusion';
-  const pairedForecast = paired && (['forecast', 'prediction', 'fusion'].includes(layer) || selected !== null);
+  const selectedForecast = forecastForSelection && selected !== null;
+  const pairedForecast = paired && (['forecast', 'prediction', 'fusion'].includes(layer) || selectedForecast);
   const sharedAnchors = integrated || pairedForecast || layer === 'spatial' && graphMode === 'observation';
   const tracking = !egoRoute && !sharedAnchors && !['original', 'segmentation', 'roi', 'lanes', 'depth'].includes(layer);
   const relations = !sharedAnchors && ['spatial', 'prediction', 'evidence', 'intelligence'].includes(layer) &&
@@ -644,7 +645,7 @@ export function drawRoad(canvas, record, {
     ctx.clip();
     paintCombinedGraph(ctx, record, point, ego, {
       horizon, scale: 1.22, showForecast: integrated || pairedForecast, egoLabel: 'Ego 기준점', selected,
-      graphMode: selected !== null || integrated ? 'all' : graphMode,
+      graphMode: selectedForecast || integrated ? 'all' : graphMode,
     });
     ctx.restore();
     if (integrated) {
@@ -671,7 +672,7 @@ export function drawRoad(canvas, record, {
   });
 }
 
-export function drawPairedMap(canvas, record, { layer, graphMode, horizon, maxForward, selected, egoRoute }) {
+export function drawPairedMap(canvas, record, { layer, graphMode, horizon, maxForward, selected, egoRoute, forecastForSelection = true }) {
   const ctx = canvas.getContext('2d');
   const { width, height } = canvas;
   const point = ({ x, z }) => [width * .5 + x * width * .38 / roadBoundary, height - 38 - z * (height - 90) / maxForward];
@@ -681,7 +682,8 @@ export function drawPairedMap(canvas, record, { layer, graphMode, horizon, maxFo
   ];
   const range = Math.min(maxForward, roadFar);
   const showDepth = layer === 'depth' || layer === 'fusion';
-  const showForecast = ['forecast', 'prediction', 'fusion'].includes(layer) || selected !== null;
+  const selectedForecast = forecastForSelection && selected !== null;
+  const showForecast = ['forecast', 'prediction', 'fusion'].includes(layer) || selectedForecast;
   ctx.fillStyle = '#101820';
   ctx.fillRect(0, 0, width, height);
   const roi = strip(0, range);
@@ -715,7 +717,7 @@ export function drawPairedMap(canvas, record, { layer, graphMode, horizon, maxFo
   }
   paintCombinedGraph(ctx, record, point, point({ x: 0, z: 0 }), {
     horizon, scale: 1.1, showForecast, showDepth, egoLabel: 'Ego', selected,
-    graphMode: layer === 'fusion' || selected !== null ? 'all' : graphMode ?? 'none',
+    graphMode: layer === 'fusion' || selectedForecast ? 'all' : graphMode ?? 'none',
   });
   const actors = record.actors.filter(insideForwardRoi);
   return {
