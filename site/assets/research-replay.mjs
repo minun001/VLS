@@ -1,7 +1,7 @@
 import {
   actionLabels, drawGraph, drawInteraction, drawRoad, egoObservationLegend, egoObservationSummary,
-  frameAt, illustrationScenes, scenarioManeuver,
-} from './visualization.mjs?v=5';
+  frameAt, illustrationScenes, insideForwardRoi, integratedLegend, scenarioManeuver,
+} from './visualization.mjs?v=6';
 
 const stages = [
   { label: '원본', layer: 'original', description: '' },
@@ -14,7 +14,7 @@ const stages = [
     legend: [['도로 관심 영역', '#3cdaa0']] },
   { label: '차선·차로', layer: 'lanes', description: 'Ego가 있는 차로를 강조합니다.',
     legend: [['차선 경계와 차로 후보', '#f1c55d']] },
-  { label: '깊이 지도', layer: 'depth', description: '표면 깊이 추정값입니다.',
+  { label: '깊이 지도', layer: 'depth', description: '장면 좌표의 종방향 거리(model-m)를 색으로 표시합니다.',
     legend: [['가까움', '#f6aa54'], ['중간', '#917fc8'], ['멀어짐', '#4d91ad']] },
   { label: '관측 TKG', layer: 'spatial', topView: true, graphMode: 'observation', description: '차량 하단 중심을 기준으로 선행차를 구분합니다.',
     legend: egoObservationLegend },
@@ -23,12 +23,15 @@ const stages = [
   { label: '예측 TKG', layer: 'prediction', topView: true, forecast: true, graphMode: 'prediction',
     description: '엣지는 선택한 미래 시각의 차량 위치끼리 연결합니다.',
     legend: [['미래 차량쌍 관계', '#8ed4ff']] },
+  { label: 'DTGCA 통합 예시', layer: 'fusion', forecast: true, seconds: 3.3,
+    description: '깊이는 장면 거리(model-m)입니다. 빈 원은 선택 시점의 위치, 기동은 5초 후 차로를 나타냅니다.',
+    legend: integratedLegend },
   { label: '언어 해석', layer: 'evidence', graphMode: 'evidence', description: '판단에 인용한 차량과 관계를 강조합니다.',
     legend: [['해석 근거에 연결된 차량·관계', '#f6cb77', 'solid']] },
   { label: 'Ego AR', layer: 'intelligence', description: 'Ego 대응의 조건과 보류 상태를 표시합니다.' },
 ];
 
-const groups = [['전방 인식과 공간', 0, 6], ['관측과 예측', 6, 9], ['해석과 대응', 9, 11]];
+const groups = [['전방 인식과 공간', 0, 6], ['관측과 예측', 6, 10], ['해석과 대응', 10, 12]];
 const replayCases = [['surrounding-cut-in', '주변 차량 차로 변경'], ['closing-gap', '차량 간격 변화']];
 const horizons = [1, 3, 5];
 const moveLabels = { LK: 'LK · 차로 유지', LLC: 'LLC · 좌측 변경', RLC: 'RLC · 우측 변경' };
@@ -76,6 +79,7 @@ function setup(root, catalogue) {
   const timeLabel = get('time-label');
   const description = get('description');
   const legend = get('legend');
+  const viewList = get('views');
   const horizonList = get('horizons');
   const moveList = get('moves');
   const arOptions = get('ar-options');
@@ -105,11 +109,21 @@ function setup(root, catalogue) {
   const scene = () => scenes[sceneIndex].data;
   const stage = () => stages[stageIndex];
   const isArStage = () => stage().layer === 'intelligence';
+  const viewByLayer = new Map([['spatial', 'map'], ['fusion', 'camera']]);
+  const activeView = () => viewByLayer.get(stage().layer) ?? (stage().topView ? 'map' : 'camera');
   const sceneButtons = scenes.map(({ label }, index) => choice(label, () => selectScene(index)));
   const stageButtons = stages.map(({ label }, index) => choice(label, () => selectStage(index)));
   const directionButtons = [...egoArManeuvers, { action: null, label: '장면 판단' }].map(({ action, label }) =>
     ({ action, control: choice(label, () => selectArDirection(action)) }));
   arOptions.append(...directionButtons.map(({ control }) => control));
+  const viewButtons = [['camera', '전방'], ['map', '탑뷰']].map(([view, label]) => ({
+    view, control: choice(label, () => {
+      viewByLayer.set(stage().layer, view);
+      updateStage();
+      draw(true);
+    }),
+  }));
+  viewList.append(...viewButtons.map(({ control }) => control));
   const horizonButtons = horizons.map(time => choice('+' + time + '초', () => {
     horizon = time;
     updateStage();
@@ -133,6 +147,7 @@ function setup(root, catalogue) {
 
   function updateStage() {
     const selection = stage();
+    const view = activeView();
     description.textContent = selection.description;
     description.hidden = !selection.description;
     legend.replaceChildren(...(selection.legend ?? []).map(([label, color, stroke]) => {
@@ -142,19 +157,22 @@ function setup(root, catalogue) {
       return item;
     }));
     legend.hidden = !selection.legend;
+    viewList.hidden = !viewByLayer.has(selection.layer);
+    viewButtons.forEach(item => item.control.setAttribute('aria-pressed', String(item.view === view)));
     horizonList.hidden = !selection.forecast;
     moveList.hidden = !selection.forecast;
     const showAr = isArStage();
     get('ar').hidden = !showAr;
     arOptions.hidden = !showAr;
     directionButtons.forEach(({ action, control }) => control.setAttribute('aria-pressed', String(action === arChoice)));
-    get('graph').hidden = Boolean(selection.topView);
-    get('plots').classList.toggle('research-replay-single-plot', Boolean(selection.topView));
+    get('graph').hidden = view === 'map';
+    get('plots').classList.toggle('research-replay-single-plot', view === 'map');
     horizonButtons.forEach((button, index) => button.setAttribute('aria-pressed', String(horizons[index] === horizon)));
     stageButtons.forEach((button, index) => button.setAttribute('aria-pressed', String(index === stageIndex)));
     root.dataset.activeStage = selection.layer;
     root.dataset.activeHorizon = selection.forecast ? String(horizon) : '';
-    road.setAttribute('aria-label', '설명용 시연 · ' + selection.label + (selection.forecast ? ' · +' + horizon + '초' : ''));
+    road.setAttribute('aria-label', '설명용 시연 · ' + selection.label +
+      (view === 'map' ? ' · 탑뷰' : ' · 전방') + (selection.forecast ? ' · +' + horizon + '초' : ''));
   }
 
   function updateScene() {
@@ -186,11 +204,13 @@ function setup(root, catalogue) {
       road.setAttribute('aria-label', (arChoice ? 'Ego 경로 예시 · ' : 'Ego 장면 판단 · ') + label);
     }
     if (selection.forecast) {
-      const moves = record.actors.map(actor => moveLabels[scenarioManeuver(actor)]);
-      const key = sceneIndex + '/' + moves.join('/');
+      const actors = record.actors.filter(insideForwardRoi);
+      const moves = actors.map(actor => insideForwardRoi(actor.path.at(-1))
+        ? moveLabels[scenarioManeuver(actor)] : '5초 후 ROI 이탈');
+      const key = sceneIndex + '/' + actors.map((actor, index) => actor.id + '/' + moves[index]).join('/');
       if (moveList.dataset.key !== key) {
         moveList.dataset.key = key;
-        moveList.replaceChildren(...record.actors.map((actor, index) => {
+        moveList.replaceChildren(...actors.map((actor, index) => {
           const row = element('li', '');
           row.style.setProperty('--actor-color', actor.color);
           row.append(element('i', ''), element('strong', actor.name), element('span', moves[index]));
@@ -205,23 +225,24 @@ function setup(root, catalogue) {
     recordFields.get('관측 차량쌍 간격').textContent = distance(observation.at(-1));
     recordFields.get('미래 차량쌍 간격').textContent = '+' + horizon + '초 · ' + distance(forecast.find(sample => sample.offset === horizon));
     recordFields.get('장면 판단 조건').textContent = withoutActorLabels(record.event.conditions || record.event.title);
-    if (!selection.topView) drawGraph(get('graph'), record, { layer: 'spatial', graphMode: 'observation',
+    if (activeView() === 'camera') drawGraph(get('graph'), record, { layer: 'spatial', graphMode: 'observation',
       focusHorizon: true, maxForward: scenes[sceneIndex].maxForward, showActorLabels: false });
     drawInteraction(get('gap'), record, { showActorLabels: false, horizon });
   }
 
   function draw(force = false, readout = true) {
     const index = Math.floor(sceneTime * scene().fps + 0.0001);
-    const key = [sceneIndex, stageIndex, index, horizon, arChoice, arProgress].join('/');
+    const view = activeView();
+    const key = [sceneIndex, stageIndex, index, horizon, view, arChoice, arProgress].join('/');
     if (key === lastDraw && !force) return;
     lastDraw = key;
     const selection = stage();
     const record = frameAt(scene(), index, { trackHistory: selection.layer === 'tracking' });
-    if (selection.topView) {
+    if (view === 'map') {
       drawGraph(road, record, { ...selection, horizon, focusHorizon: true, maxForward: scenes[sceneIndex].maxForward, showActorLabels: false });
     } else {
       const egoRoute = isArStage() ? { action: arChoice ?? record.event.lateral, progress: arProgress, example: arChoice !== null } : undefined;
-      drawRoad(road, record, { ...selection, showActorLabels: false, cameraEvidenceOnly: true, egoRoute });
+      drawRoad(road, record, { ...selection, horizon, showActorLabels: false, cameraEvidenceOnly: true, egoRoute });
     }
     if (readout) updateReadout(record);
   }
@@ -234,7 +255,7 @@ function setup(root, catalogue) {
     const previousStage = stageIndex;
     const previousRoute = arChoice;
     const wasArrived = arProgress === 1;
-    const duration = isArStage() ? arStageSeconds : stageSeconds;
+    const duration = isArStage() ? arStageSeconds : stage().seconds ?? stageSeconds;
     if (!isArStage() && !seeking) sceneTime = (sceneTime + elapsed * .82) % scene().duration;
     stageTime += elapsed;
     if (stageTime >= duration) {

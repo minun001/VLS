@@ -6,12 +6,22 @@ const W = 1280;
 const H = 540;
 const egoLaneBoundary = 1.72;
 const roadBoundary = 5.35;
+const roadFar = 123;
+const roiColor = '#8df4c6';
 const replayActorColors = ['#e6abfc', '#ffc985', '#75e2c7'];
 
 export const egoObservationLegend = [
   ['Ego–동일 차로 선행차', colors.ego, 'solid'],
   ['그 외 Ego 관측 관계', '#aab9c8', 'dashed'],
   ['주변 차량쌍 관측 관계', colors.observed, 'dashed'],
+];
+
+export const integratedLegend = [
+  ['도로 ROI', roiColor, 'solid'],
+  ['깊이 · 가까움 → 멂', 'linear-gradient(90deg, #f6aa54, #917fc8, #4d91ad)', 'gradient'],
+  ...egoObservationLegend,
+  ['차량별 미래 궤적', '#d6afed', 'solid'],
+  ['미래 차량쌍 관계', colors.forecast, 'dashed'],
 ];
 
 export const comparisonStages = [
@@ -67,8 +77,8 @@ export function egoObservationSummary(record) {
     : '동일 차로 선행차 관측 없음';
 }
 
-function insideForwardRoi({ x, z }) {
-  return Number.isFinite(x) && Math.abs(x) <= roadBoundary && Number.isFinite(z) && z > 0;
+export function insideForwardRoi({ x, z }) {
+  return Number.isFinite(x) && Math.abs(x) <= roadBoundary && Number.isFinite(z) && z > 0 && z <= roadFar;
 }
 
 function position(actor, time) {
@@ -162,7 +172,7 @@ function samplePoints(near, far, count = 54) {
   return Array.from({ length: count }, (_, index) => near + (far - near) * index / (count - 1));
 }
 
-function roadEdge(record, x, near = 0, far = 123) {
+function roadEdge(record, x, near = 0, far = roadFar) {
   return samplePoints(near, far).map(z => projection(record, x, z));
 }
 
@@ -325,8 +335,23 @@ function futureTraffic(ctx, record, actor, focused, showHorizon, sourceOnly) {
 
 const depthBands = [
   [0, '#f6aa54'], [9, '#e98872'], [16, '#c87d9d'], [26, '#917fc8'],
-  [40, '#677dc6'], [62, '#527fb6'], [90, '#4d91ad'], [123, '#4d91ad'],
+  [40, '#677dc6'], [62, '#527fb6'], [90, '#4d91ad'], [roadFar, '#4d91ad'],
 ];
+const depthTicks = [16, 40, 90];
+
+function paintDepthBands(ctx, strip, alpha, limit = roadFar) {
+  for (let index = depthBands.length - 2; index >= 0; index--) {
+    const [near, color] = depthBands[index];
+    if (near >= limit) continue;
+    const far = Math.min(limit, depthBands[index + 1][0]);
+    polygon(ctx, strip(near, far), color + alpha);
+  }
+}
+
+function roadStrip(record, near, far) {
+  return [...roadEdge(record, -roadBoundary, near, far),
+    ...roadEdge(record, roadBoundary, near, far).reverse()];
+}
 
 function depthColor(distance) {
   return depthBands.findLast(([start]) => distance >= start)?.[1] ?? depthBands[0][1];
@@ -362,44 +387,110 @@ function paintVehicle(ctx, record, actor, tracking, focused, representation, sho
   if (showActorLabels) label(ctx, actor.id, x + 4, y - h - 11, color, focused ? 17 : 14);
 }
 
+function egoEdgePoints(ego, target, lead, scale) {
+  if (!lead) return [ego, target];
+  const dx = target[0] - ego[0];
+  const dy = target[1] - ego[1];
+  const lx = lead[0] - ego[0];
+  const ly = lead[1] - ego[1];
+  const side = lx * dy - ly * dx;
+  const along = lx * dx + ly * dy;
+  if (along <= 0 || Math.abs(side) > along * .09) return [ego, target];
+  // Fan out nearly collinear Ego edges without shifting either vehicle anchor.
+  const length = Math.hypot(dx, dy);
+  const bend = (side < 0 ? -1 : 1) * Math.max(14 * scale, length * .07);
+  return samplePoints(0, 1, 9).map(t => {
+    const offset = Math.sin(t * Math.PI) * bend / length;
+    return [ego[0] + dx * t - dy * offset, ego[1] + dy * t + dx * offset];
+  });
+}
+
 function trafficEdges(ctx, record, point, ego, options) {
-  const { future, focus, graphMode, horizon, widthScale = 1, distinguishLead = false, actors = record.actors } = options;
+  const {
+    future, focus, graphMode, horizon, widthScale = 1, distinguishLead = false,
+    actors = record.actors, limitToRoi = false, integrated = false,
+  } = options;
   const actorById = new Map(actors.map(actor => [actor.id, actor]));
   const observation = graphMode === 'all' || graphMode === 'observation';
   const evidence = graphMode === 'evidence';
   const lead = distinguishLead && observation ? actorById.get(record.leadVehicle?.id) : null;
+  const leadPoint = lead ? point(lead) : null;
   const paths = (includeFuture, ids) => ids.flatMap(id => {
     const actor = actorById.get(id);
     const position = includeFuture ? actor?.path[Math.round(horizon * 10)] : actor;
-    return position ? [point(position)] : [];
+    return position && (!limitToRoi || insideForwardRoi(position)) ? [point(position)] : [];
   });
+  const edge = (endpoints, color, width, dash = []) => {
+    const pattern = dash.map(length => length * widthScale);
+    if (integrated) line(ctx, endpoints, '#101820dc', (width + 1.6) * widthScale, pattern);
+    line(ctx, endpoints, color, width * widthScale, pattern);
+  };
   if (observation || graphMode === 'ego' || evidence) {
     for (const id of record.relations.ego) {
       if (id === lead?.id || (evidence && id !== focus)) continue;
       const target = paths(false, [id]);
       if (target.length !== 1) continue;
-      const color = evidence ? colors.advisory : distinguishLead ? '#aab9c899' : '#8ed4ff8a';
-      line(ctx, [ego, target[0]], color, (evidence ? 2.2 : 1.15) * widthScale,
-        distinguishLead ? [4 * widthScale, 4 * widthScale] : []);
+      const color = evidence ? colors.advisory : integrated ? '#aab9c8' : distinguishLead ? '#aab9c899' : '#8ed4ff8a';
+      const endpoints = integrated ? egoEdgePoints(ego, target[0], leadPoint, widthScale) : [ego, target[0]];
+      edge(endpoints, color, evidence ? 2.2 : integrated ? 1.45 : 1.15, distinguishLead ? [4, 4] : []);
     }
   }
   if (observation || evidence) {
     for (const pair of record.relations.vehiclePairs) {
       if (evidence && !pair.includes(focus)) continue;
       const endpoints = paths(false, pair);
-      if (endpoints.length === 2) line(ctx, endpoints, evidence ? '#f6cb77b9' : '#61d4c6b0',
-        (evidence ? 1.6 : 1.1) * widthScale, [4 * widthScale, 3 * widthScale]);
+      if (endpoints.length === 2) edge(endpoints, evidence ? '#f6cb77b9' : integrated ? colors.observed : '#61d4c6b0',
+        evidence || integrated ? 1.6 : 1.1, [4, 3]);
     }
   }
   if (future && (graphMode === 'all' || graphMode === 'prediction' || evidence)) {
     for (const pair of record.relations.vehiclePairs) {
       if (evidence && !pair.includes(focus)) continue;
       const endpoints = paths(true, pair);
-      if (endpoints.length === 2) line(ctx, endpoints, evidence ? '#f6cb77b9' : '#8ed4ffcf',
-        (evidence ? 1.7 : 1.35) * widthScale, [6 * widthScale, 4 * widthScale]);
+      if (endpoints.length === 2) edge(endpoints, evidence ? '#f6cb77b9' : integrated ? colors.forecast : '#8ed4ffcf',
+        evidence || integrated ? 1.7 : 1.35, integrated ? [2.5, 4.5] : [6, 4]);
     }
   }
-  if (lead) line(ctx, [ego, point(lead)], colors.ego, 2.4 * widthScale);
+  if (leadPoint) edge([ego, leadPoint], colors.ego, 2.4);
+}
+
+function paintForecastPaths(ctx, actors, point, sample, scale, integrated = false) {
+  for (const actor of actors) {
+    let segment = [];
+    const paint = () => {
+      if (integrated) line(ctx, segment, '#101820dc', 4.5 * scale);
+      line(ctx, segment, integrated ? actor.color : actor.color + 'bd', (integrated ? 2.2 : 1.45) * scale);
+      segment = [];
+    };
+    for (const position of actor.path.slice(0, sample + 1)) {
+      if (insideForwardRoi(position)) segment.push(point(position));
+      else paint();
+    }
+    paint();
+  }
+}
+
+function paintCombinedGraph(ctx, record, point, ego, { horizon, scale, showForecast, egoLabel }) {
+  const actors = record.actors.filter(insideForwardRoi);
+  const sample = Math.round(horizon * 10);
+  if (showForecast) paintForecastPaths(ctx, actors, point, sample, scale, true);
+  trafficEdges(ctx, record, point, ego, {
+    graphMode: 'all', future: showForecast, horizon, widthScale: scale, distinguishLead: true,
+    actors, limitToRoi: true, integrated: true,
+  });
+  for (const actor of actors) {
+    const position = actor.path[sample];
+    if (showForecast && insideForwardRoi(position)) {
+      circle(ctx, point(position), 5.9 * scale, 'transparent', actor.color);
+    }
+    circle(ctx, point(actor), 3.2 * scale, actor.color, '#101820');
+  }
+  circle(ctx, ego, 4.7 * scale, '#f5f8fa', colors.ego);
+  ctx.font = '600 ' + 13 * scale + 'px "Segoe UI", sans-serif';
+  const width = ctx.measureText(egoLabel).width + 12 * scale;
+  ctx.fillStyle = '#101820e6';
+  ctx.fillRect(ego[0] + 8 * scale, ego[1] - 10 * scale, width, 20 * scale);
+  label(ctx, egoLabel, ego[0] + 14 * scale, ego[1] + 4.5 * scale, colors.ink, 13 * scale);
 }
 
 function paintSpatialLayer(ctx, record, layer, roi) {
@@ -433,13 +524,7 @@ function paintSpatialLayer(ctx, record, layer, roi) {
     line(ctx, roadEdge(record, roadBoundary), '#ffdf94ef', 1.8);
   }
   if (layer === 'depth') {
-    for (let index = depthBands.length - 2; index >= 0; index--) {
-      const [near, color] = depthBands[index];
-      const [far] = depthBands[index + 1];
-      const left = roadEdge(record, -roadBoundary, near, far);
-      const right = roadEdge(record, roadBoundary, near, far);
-      polygon(ctx, [...left, ...right.toReversed()], color + 'e6');
-    }
+    paintDepthBands(ctx, (near, far) => roadStrip(record, near, far), 'e6');
   }
 }
 
@@ -448,8 +533,11 @@ export function drawRoad(canvas, record, {
   showActorLabels = true, cameraEvidenceOnly = false, egoRoute,
 } = {}) {
   const ctx = canvas.getContext('2d');
-  const tracking = !egoRoute && !['original', 'segmentation', 'roi', 'lanes', 'depth'].includes(layer);
-  const relations = ['spatial', 'prediction', 'evidence', 'intelligence'].includes(layer) && (!cameraEvidenceOnly || layer !== 'intelligence');
+  const integrated = layer === 'fusion';
+  const sharedAnchors = integrated || layer === 'spatial' && graphMode === 'observation';
+  const tracking = !egoRoute && !sharedAnchors && !['original', 'segmentation', 'roi', 'lanes', 'depth'].includes(layer);
+  const relations = !sharedAnchors && ['spatial', 'prediction', 'evidence', 'intelligence'].includes(layer) &&
+    (!cameraEvidenceOnly || layer !== 'intelligence');
   const future = !cameraEvidenceOnly && ['forecast', 'prediction', 'evidence', 'intelligence'].includes(layer);
   const focus = ['forecast', 'evidence', 'intelligence'].includes(layer) ? record.event.target : null;
   let routeMarker;
@@ -481,6 +569,7 @@ export function drawRoad(canvas, record, {
   asphalt.addColorStop(0, '#465057');
   asphalt.addColorStop(1, '#192127');
   polygon(ctx, roi, asphalt);
+  if (integrated) paintDepthBands(ctx, (near, far) => roadStrip(record, near, far), '8a');
   if (tracking) polygon(ctx, roi, '#75cada0c');
   line(ctx, left, tracking ? '#8ebac9bd' : '#d2d1c8b0', 1.5);
   line(ctx, right, tracking ? '#8ebac9bd' : '#d2d1c8b0', 1.5);
@@ -492,6 +581,7 @@ export function drawRoad(canvas, record, {
         '#e1e1d9af', Math.max(1, 3.4 - z * .041));
     }
   }
+  if (integrated) line(ctx, [...roi, roi[0]], roiColor, 1.8);
   paintSpatialLayer(ctx, record, layer, roi);
   ctx.save();
   tracePolygon(ctx, roi);
@@ -516,6 +606,23 @@ export function drawRoad(canvas, record, {
     paintVehicle(ctx, record, actor, tracking, actor.id === focus, layer, showActorLabels);
   }
   if (routeMarker) paintEgoRouteMarker(ctx, routeMarker);
+  if (sharedAnchors) {
+    const point = ({ x, z }) => projection(record, x, z);
+    // The actual ground-plane origin projects below the viewport.
+    const ego = projection(record, 0, 2.65);
+    ctx.save();
+    tracePolygon(ctx, roi);
+    ctx.clip();
+    paintCombinedGraph(ctx, record, point, ego, { horizon, scale: 1.22, showForecast: integrated, egoLabel: 'Ego 기준점' });
+    ctx.restore();
+    if (integrated) {
+      label(ctx, '+' + horizon + '초', W - 92, 38, colors.ink, 17);
+      for (const z of depthTicks) {
+        const [x, y] = point({ x: -roadBoundary, z });
+        label(ctx, String(z), x - 30, y + 5, colors.ink, 13);
+      }
+    }
+  }
   if (relations && cameraEvidenceOnly) {
     ctx.save();
     tracePolygon(ctx, roi);
@@ -531,24 +638,45 @@ export function drawGraph(canvas, record, { layer = 'intelligence', graphMode = 
   const ctx = canvas.getContext('2d');
   const w = canvas.width;
   const h = canvas.height;
+  const integrated = layer === 'fusion';
   const future = ['forecast', 'prediction', 'intelligence'].includes(layer);
   const distinguishLead = focusHorizon && graphMode === 'observation';
-  const outer = focusHorizon ? roadBoundary : 5;
-  const inner = focusHorizon ? egoLaneBoundary : 1.75;
+  const outer = focusHorizon || integrated ? roadBoundary : 5;
+  const inner = focusHorizon || integrated ? egoLaneBoundary : 1.75;
+  const range = integrated ? Math.min(maxForward, roadFar) : maxForward;
   const point = ({ x, z }) => [w * .5 + x * w * .075, h * .84 - z / maxForward * h * .7425];
   ctx.fillStyle = '#101820';
   ctx.fillRect(0, 0, w, h);
+  const strip = (near, far) => [
+    point({ x: -outer, z: near }), point({ x: -outer, z: far }),
+    point({ x: outer, z: far }), point({ x: outer, z: near }),
+  ];
+  if (integrated) paintDepthBands(ctx, strip, '6b', range);
   if (distinguishLead) {
     polygon(ctx, [
       point({ x: -inner, z: 0 }), point({ x: -inner, z: maxForward }),
       point({ x: inner, z: maxForward }), point({ x: inner, z: 0 }),
     ], '#8ed4ff12');
   }
-  for (let z = 0; z <= maxForward; z += 10) line(ctx, [point({ x: -outer, z }), point({ x: outer, z })], '#2d3944');
+  for (let z = 0; z <= range; z += 10) line(ctx, [point({ x: -outer, z }), point({ x: outer, z })], '#2d3944');
   for (const x of [-outer, -inner, inner, outer]) {
-    line(ctx, [point({ x, z: 0 }), point({ x, z: maxForward })], '#596775', 1, Math.abs(x) === outer ? [] : [4, 6]);
+    const boundary = Math.abs(x) === outer;
+    line(ctx, [point({ x, z: 0 }), point({ x, z: range })], integrated ? '#d9e3e8a0' : '#596775',
+      1, boundary ? [] : [4, 6]);
   }
   const ego = point({ x: 0, z: 0 });
+  if (integrated) {
+    const scale = Math.max(1, w / 780);
+    const roi = strip(0, range);
+    line(ctx, [...roi, roi[0]], roiColor, 1.6 * scale);
+    label(ctx, '전방 ↑', w * .11, h * .066, colors.muted, 13 * scale);
+    label(ctx, '+' + horizon + '초', w * .83, h * .066, colors.ink, 13 * scale);
+    for (const z of depthTicks) {
+      if (z <= range) label(ctx, String(z), w * .055, point({ x: -outer, z })[1] + 4 * scale, colors.muted, 11 * scale);
+    }
+    paintCombinedGraph(ctx, record, point, ego, { horizon, scale, showForecast: true, egoLabel: 'Ego' });
+    return;
+  }
   const focus = layer === 'intelligence' ? record.event.target : null;
   if (focusHorizon) {
     const scale = Math.max(1, w / 480);
@@ -556,14 +684,11 @@ export function drawGraph(canvas, record, { layer = 'intelligence', graphMode = 
     const actors = record.actors.filter(insideForwardRoi);
     label(ctx, '전방 ↑', w * .125, h * .068, colors.muted, 12 * scale);
     if (future) label(ctx, '+' + horizon + '초', w * .81, h * .068, colors.ink, 12 * scale);
-    if (future) {
-      for (const actor of actors) {
-        line(ctx, actor.path.slice(0, sample + 1).map(point), actor.color + 'bd', 1.45 * scale);
-      }
-    }
-    trafficEdges(ctx, record, point, ego, { future, focus, graphMode, horizon, widthScale: scale, distinguishLead, actors });
+    if (future) paintForecastPaths(ctx, actors, point, sample, scale);
+    trafficEdges(ctx, record, point, ego, { future, focus, graphMode, horizon, widthScale: scale, distinguishLead, actors, limitToRoi: true });
     for (const actor of actors) {
       const position = future ? actor.path[sample] : actor;
+      if (!insideForwardRoi(position)) continue;
       const leader = distinguishLead && actor.id === record.leadVehicle?.id;
       circle(ctx, point(position), (leader ? 4.5 : 3.8) * scale, actor.color, leader ? colors.ego : '#101820');
     }
