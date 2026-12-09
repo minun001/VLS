@@ -1,11 +1,11 @@
 import {
-  cameraStages, createTopview, createVehiclePicker, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
-} from './research-prevention.mjs?v=7';
-import { fillDepthScale } from './research-depth.mjs?v=2';
+  cameraStages, createTopview, createVehiclePicker, describePredictionEdges, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
+} from './research-prevention.mjs?v=8';
+import { createDepthReadout, fillDepthScale } from './research-depth.mjs?v=3';
 
 const stages = [
   { key: 'source', label: '원본 영상' },
-  { key: 'roi', label: '도로 ROI', duration: 2200, road: 'roi', map: 'topview', detail: cameraStages[0].detail },
+  { key: 'roi', label: '도로 ROI', duration: 2200, road: 'roi', map: 'roi', detail: cameraStages[0].detail },
   { key: 'distance', label: '차량 깊이', duration: 2000, road: 'distance', map: 'topview', detail: cameraStages[1].detail },
   { key: 'topview', label: 'Top View', duration: 2100, road: 'roi', map: 'topview', detail: '두 화면에서 같은 색은 같은 차량입니다. 차량을 선택하면 연결된 결과를 볼 수 있습니다.' },
   { key: 'observed', label: '관측 TKG', duration: 2600, road: 'observed', map: 'observed' },
@@ -59,6 +59,9 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
   const depthToggle = get('depth');
   const depthScale = get('depth-scale');
   fillDepthScale(depthScale, 'ROI 차량 전방 거리', true);
+  const updateDepthReading = createDepthReadout(depthScale, index => selectVehicle(index, false));
+  const edgeSummary = get('edge-summary');
+  const mapGeometry = get('map-geometry');
   const progress = get('progress');
   const ar = get('ar');
   const firstSource = document.createElement('canvas');
@@ -111,6 +114,13 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
       mapPoints = drawMap(record, stage, time, selection, colored);
       const projected = record.topview.actors.filter(actor => actor.xy).length;
       mapCount.textContent = 'TKG 좌표 ' + projected + ' / ROI ' + record.actors.length + '대';
+      const fromPlane = record.topview.actors.filter(actor => actor.fromRoadPlane).length;
+      const missing = record.actors.length - projected;
+      const coverage = [];
+      if (fromPlane) coverage.push('도로 평면에서 복원한 차량 위치 ' + fromPlane + '대');
+      if (missing) coverage.push('좌표 미확보 ' + missing + '대');
+      mapGeometry.textContent = coverage.join(' · ');
+      mapGeometry.hidden = !coverage.length;
     }
     return mapPoints;
   }
@@ -123,6 +133,8 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
         drawSourceFrame(video, canvas, ctx, layout);
         if (showDepth()) drawVerifiedLayers(canvas, ctx, record, 'distance', horizon, masks.get(record.first));
       }
+      if (showDepth()) updateDepthReading(record, null, false);
+      edgeSummary.hidden = true;
       renderMap(record, 'topview', horizon);
       return;
     }
@@ -130,9 +142,12 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
     const stage = stages[current];
     const showAr = stage.key === 'ar';
     const paired = focused !== null && (stage.future || showAr);
+    const colored = showDepth();
+    if (colored) updateDepthReading(anchor, focused);
+    edgeSummary.hidden = original || !(stage.key === 'prediction' || paired);
+    if (!edgeSummary.hidden) edgeSummary.textContent = describePredictionEdges(anchor, horizon);
     ctx.drawImage(cachedSource, 0, 0);
     if (!original) {
-      const colored = showDepth();
       if (paired || (showAr && colored)) {
         drawVerifiedLayers(canvas, ctx, anchor, paired ? 'dtgca' : 'distance', horizon, roiMask, [], focused, colored);
       }
@@ -204,12 +219,13 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
     get('position').textContent = current ? stage.label : '';
     const observed = lead ? '하늘색 실선은 동일 차로 선행차, 청록색은 주변 차량쌍입니다.' : '청록색은 주변 차량쌍입니다.';
     const advisory = laneKeeping ? '차선 경계와 전방 여유 확인을 조건으로 한 연구용 LK입니다.' : '이 프레임의 VLM은 Ego 판단을 보류했습니다.';
+    const review = reference.review === 'HOLD' ? ' 근거 검토 보류.' : '';
     mapCanvas.setAttribute('aria-label', 'Road View와 같은 프레임의 Top View · ' + stage.label +
       (future ? ' · +' + horizon + '초' : ''));
     const selected = anchor.topview.actors[focused];
     if (original) detail.textContent = 'Top View와 같은 기준 프레임의 전방 원본입니다.';
-    else if (stage.key === 'ar') detail.textContent = advisory;
-    else if (selected && !selected.forecast.length) detail.textContent = '선택 차량의 저장된 DTGCA 예측이 없습니다.';
+    else if (stage.key === 'ar') detail.textContent = advisory + review;
+    else if (selected && !selected.forecast.length && stage.key !== 'distance') detail.textContent = '선택 차량의 저장된 DTGCA 예측이 없습니다.';
     else if (selected && stage.future) detail.textContent = '선택 차량의 DTGCA 궤적과 +' + horizon + '초 예측 엣지입니다.';
     else detail.textContent = stage.key === 'observed' ? observed : stage.detail ?? '';
     detail.hidden = !detail.textContent;
@@ -226,7 +242,7 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
     updateStage();
   }
 
-  function selectVehicle(index) {
+  function selectVehicle(index, openPrediction = true) {
     if (current === 0 || !anchorReady || (index === null && focused === null)) return;
     autoStart = false;
     stop('ready');
@@ -234,7 +250,7 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
     const selected = anchor.topview.actors[focused];
     if (selected) {
       original = false;
-      if (selected.forecast.length && !stages[current].future && stages[current].key !== 'ar') {
+      if (openPrediction && selected.forecast.length && !stages[current].future && stages[current].key !== 'ar') {
         show(predictionStage);
         return;
       }
@@ -450,6 +466,7 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
     autoStart = false;
     if (playback === 'playing') stop('paused');
   });
+  new ResizeObserver(draw).observe(canvas);
   video.src = source;
 }
 

@@ -1,7 +1,7 @@
 import {
-  cameraStages as stages, createTopview, createVehiclePicker, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
-} from './research-prevention.mjs?v=7';
-import { fillDepthScale } from './research-depth.mjs?v=2';
+  cameraStages as stages, createTopview, createVehiclePicker, describePredictionEdges, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
+} from './research-prevention.mjs?v=8';
+import { createDepthReadout, fillDepthScale } from './research-depth.mjs?v=3';
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -30,6 +30,8 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
   const depthToggle = get('depth');
   const depthScale = get('depth-scale');
   fillDepthScale(depthScale, 'ROI 차량 전방 거리', true);
+  const updateDepthReading = createDepthReadout(depthScale, focusVehicle);
+  const edgeSummary = get('edge-summary');
   const mapCount = get('map-count');
   const vehicleList = get('vehicles');
   const mapCanvas = get('map');
@@ -126,6 +128,9 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
     if (key === lastRender) return;
     lastRender = key;
     const record = timeline[frame];
+    if (colored) updateDepthReading(record, focused);
+    edgeSummary.hidden = original || stage.key !== 'dtgca';
+    if (!edgeSummary.hidden) edgeSummary.textContent = describePredictionEdges(record, horizon);
     context.drawImage(sourceFrame, 0, 0);
     if (!original) drawVerifiedLayers(canvas, context, record, stage.key, horizon, masks.get(record.first), [], focused, colored);
     const mapKey = [frame, stage.key, horizon, focused, colored, mapCanvas.clientWidth].join('/');

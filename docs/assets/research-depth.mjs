@@ -47,6 +47,66 @@ export function fillDepthScale(node, labelText, withChange = false) {
   }
 }
 
+export function createDepthReadout(node, onSelect) {
+  const row = document.createElement('div');
+  row.className = 'research-depth-reading';
+  const swatch = document.createElement('span');
+  swatch.className = 'research-depth-reading-swatch';
+  swatch.setAttribute('aria-hidden', 'true');
+  const name = document.createElement('span');
+  const value = document.createElement('strong');
+  const trend = document.createElement('span');
+  const controls = document.createElement('div');
+  controls.className = 'research-depth-reading-controls';
+  let candidates = [];
+  let at = 0;
+  const button = (text, direction) => {
+    const control = document.createElement('button');
+    control.type = 'button';
+    control.textContent = text;
+    control.setAttribute('aria-label', direction < 0 ? '이전 ROI 차량의 거리 보기' : '다음 ROI 차량의 거리 보기');
+    control.addEventListener('click', () => {
+      const target = candidates[at + direction];
+      if (target) onSelect(target.index);
+    });
+    return control;
+  };
+  const previous = button('‹', -1);
+  const next = button('›', 1);
+  controls.append(previous, next);
+  row.append(swatch, name, value, trend, controls);
+  node.append(row);
+
+  let last = null;
+  let lastFocus = null;
+  let lastSelectable = false;
+  return function update(record, focused, selectable = true) {
+    if (last === record && lastFocus === focused && lastSelectable === selectable) return;
+    last = record;
+    lastFocus = focused;
+    lastSelectable = selectable;
+    candidates = record.actors.flatMap(({ forward, depthDelta }, index) => {
+      const view = record.topview.actors[index];
+      return view.xy && Number.isFinite(forward) ? [{ index, forward, depthDelta, name: view.name }] : [];
+    }).sort((a, b) => a.forward - b.forward);
+    at = Math.max(0, candidates.findIndex(candidate => candidate.index === focused));
+    const current = candidates[at];
+    row.hidden = !current;
+    if (!current) return;
+    name.textContent = current.name;
+    value.textContent = current.forward.toFixed(1) + ' model-m';
+    swatch.style.background = depthColor(current.forward);
+    const delta = current.depthDelta;
+    trend.textContent = Number.isFinite(delta) && Math.abs(delta) >= .05
+      ? (delta < 0 ? '↓ ' : '↑ ') + Math.abs(delta).toFixed(1)
+      : '';
+    trend.hidden = !trend.textContent;
+    controls.hidden = !selectable || candidates.length < 2;
+    previous.disabled = at === 0;
+    next.disabled = at === candidates.length - 1;
+  };
+}
+
 function colorizeMask(mask, distanceAt, strength) {
   const surface = document.createElement('canvas');
   surface.width = mask.naturalWidth;

@@ -115,6 +115,27 @@
 .research-depth-hint { color: #535f68; }
 .research-road-depth { padding: 7px var(--player-inset); border-bottom: 1px solid var(--rule); background: #f5f7f8; }
 .research-road-depth > * { width: min(100%, 410px); }
+.research-depth-reading {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px;
+  margin-top: 5px; padding-block: 4px; border-top: 1px solid #dce3e7;
+  font-size: .82rem; font-variant-numeric: tabular-nums;
+}
+.research-depth-reading[hidden], .research-depth-reading-controls[hidden] { display: none; }
+.research-depth-reading-swatch {
+  width: 12px; height: 12px; border: 1px solid #24394466; border-radius: 2px; flex: none;
+}
+.research-depth-reading strong { color: #172e3d; font-size: .82rem; white-space: nowrap; }
+.research-depth-reading-controls { display: flex; gap: 4px; margin-inline-start: auto; }
+.research-depth-reading-controls button {
+  width: 32px; height: 30px; font-size: 1rem; border: 1px solid #d4dde3; border-radius: 2px;
+  background: #fff; color: #21445b;
+}
+.research-depth-reading-controls button:disabled { opacity: .35; }
+.research-projection-note { color: #506571; font-size: .75rem; }
+.research-compare-readout .research-projection-note { width: 100%; }
+@media (max-width: 660px) {
+  .research-depth-reading-controls button { width: 40px; height: 36px; }
+}
 .research-compare-switch {
   display: inline-flex; align-items: center; gap: 9px; min-height: 42px; padding: 5px 10px;
   border: 1px solid var(--rule); border-radius: 2px; background: #fff; font-size: .84rem; font-weight: 690;

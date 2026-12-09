@@ -1,5 +1,5 @@
 import { publicMedia, publicStudyScenes } from './site.js?v=4';
-import { depthColor, depthTextColor, roadDepthMask, topDepthMask } from './research-depth.mjs?v=2';
+import { depthColor, depthTextColor, roadDepthMask, topDepthMask } from './research-depth.mjs?v=3';
 
 export const predictionTimes = [1, 3, 5];
 export const layerColors = {
@@ -8,19 +8,20 @@ export const layerColors = {
 const laneColor = '#f2d88e';
 const depthRoadOpacity = .24;
 const depthTopOpacity = .40;
-const roadLegend = [['fill', layerColors.roi, '도로 ROI'], ['line', laneColor, 'Ego 차로 경계']];
+const roadLegend = [['fill', layerColors.roi, '도로 ROI 복원 영역'], ['line', laneColor, 'Ego 차로 경계']];
+const roiContact = ['ring', layerColors.roi, '확인된 ROI 차량 접점'];
 const edgeLegend = [
   ['line', layerColors.lead, 'Ego–동일 차로 선행차'],
   ['dash', layerColors.ego, '그 외 Ego 관측'],
   ['line', layerColors.vehicle, '주변 차량쌍 관측'],
 ];
 export const cameraStages = [
-  { key: 'roi', name: '도로 ROI', detail: '저장된 도로 영역과 ROI 차량의 하단 접점입니다.',
-    legend: [...roadLegend, ['dot', layerColors.roi, 'ROI 차량']], showRoiCount: true },
+  { key: 'roi', name: '도로 ROI', detail: '도로 영역은 보관 영상에서 복원했습니다. 녹색 원은 원자료로 확인된 ROI 차량의 하단 접점입니다.',
+    legend: [...roadLegend, roiContact], showRoiCount: true },
   { key: 'distance', name: '차량 깊이', detail: 'ROI 차량의 윤곽과 거리 표식에 현재 전방 거리 색을 표시합니다.',
     legend: roadLegend },
   { key: 'topview', name: 'Top View', detail: 'Road View의 ROI 차량과 Ego 차로 경계를 같은 좌표계로 맞춥니다.',
-    legend: [...roadLegend, ['dot', layerColors.roi, '같은 색은 같은 프레임의 차량']] },
+    legend: [...roadLegend, roiContact] },
   { key: 'observed', name: '관측 TKG', detail: '같은 프레임의 Ego 기준점과 차량 하단 접점을 연결합니다.',
     legend: [...roadLegend, ...edgeLegend] },
   { key: 'dtgca', name: 'DTGCA 통합', detail: '궤적은 저장된 +1·+3·+5초 좌표를 잇습니다. LK·LLC·RLC는 +5초 기동 결과입니다.',
@@ -36,6 +37,8 @@ export async function loadPreventionReplay(id) {
   const asset = scene?.assets.find(asset => asset.scope === 'frame_analysis');
   const analysis = publicMedia(asset, 'analysis');
   if (!source || !analysis) throw new Error('공개 PREVENTION 영상과 분석 자료를 찾을 수 없습니다.');
+  const videoUrl = new URL(source);
+  videoUrl.searchParams.set('v', video.sha256.slice(0, 12));
   const analysisUrl = new URL(analysis);
   analysisUrl.searchParams.set('v', asset.sha256.slice(0, 12));
   const response = await fetch(analysisUrl, { credentials: 'omit' });
@@ -73,7 +76,25 @@ export async function loadPreventionReplay(id) {
       (reference.decision === 'LK' && !reference.corridor?.mask.startsWith('data:image/webp;base64,'))) {
     throw new Error('같은 프레임의 차량과 예측 결과가 일치하지 않습니다.');
   }
-  return { scene, source, layout, timeline, anchor, reference, masks, groundMasks };
+  return { scene, source: videoUrl.href, layout, timeline, anchor, reference, masks, groundMasks };
+}
+
+export function describePredictionEdges(record, horizon) {
+  const key = ([source, target]) => [Math.min(source, target), Math.max(source, target)].join('/');
+  const road = record.prediction.filter(edge => edge[2] === horizon);
+  const top = record.topview.prediction.filter(edge => edge[2] === horizon);
+  const roadKeys = new Set(road.map(key));
+  const topKeys = new Set(top.map(key));
+  const shared = top.filter(edge => roadKeys.has(key(edge))).length;
+  const fromPlane = new Set(record.actors.map((actor, index) =>
+    actor.path.some(point => point?.time === horizon && point.fromRoadPlane) ? index : null));
+  const projected = road.filter(([source, target]) => fromPlane.has(source) || fromPlane.has(target)).length;
+  const labels = ['공통 예측 엣지 ' + shared + '개'];
+  if (projected) labels.push('도로 평면 재투영 ' + projected + '개');
+  if (top.length > shared) labels.push('Top View에만 ' + (top.length - shared) + '개');
+  const roadOnly = road.filter(edge => !topKeys.has(key(edge))).length;
+  if (roadOnly) labels.push('Road View에만 ' + roadOnly + '개');
+  return labels.join(' · ');
 }
 
 export function hasSourceLayout(video, layout) {
@@ -219,6 +240,7 @@ export function createTopview(canvas, records, { integrated = false, groundMasks
     const { actors, prediction, ground } = record.topview;
     const future = stage === 'trajectory' || stage === 'dtgca';
     const observed = stage === 'observed';
+    const showRoiContacts = stage === 'roi' || stage === 'topview';
     const positions = actors.map(actor => actor.xy ? project(actor.xy) : null);
     const endpoints = actors.map(actor => actor.forecast.find(sample => sample.time === horizon));
     const futurePositions = endpoints.map(sample => future && sample ? project(sample.xy) : null);
@@ -309,6 +331,13 @@ export function createTopview(canvas, records, { integrated = false, groundMasks
           context.stroke();
         }
         dot(positions[index], actor.color);
+        if (showRoiContacts && !depth) {
+          context.beginPath();
+          context.arc(...positions[index], 6.8, 0, Math.PI * 2);
+          context.strokeStyle = layerColors.roi;
+          context.lineWidth = 1.75;
+          context.stroke();
+        }
         if (focused === index) {
           context.beginPath();
           context.arc(...positions[index], depth ? 11.6 : 9, 0, Math.PI * 2);
@@ -392,6 +421,7 @@ export function drawVerifiedLayers(canvas, context, record, layer, horizon, roi,
   const ego = project(record.ego);
   const actorPoints = record.actors.map(actor => project(actor.point));
   const hasEdges = layer === 'observed' || layer === 'dtgca';
+  const showRoiContacts = layer === 'roi' || layer === 'topview';
   const hasDistances = showDepth || layer === 'distance' || layer === 'dtgca';
   const ink = '#132432';
   const depthActors = showDepth ? record.actors.flatMap((actor, index) => {
@@ -516,6 +546,7 @@ export function drawVerifiedLayers(canvas, context, record, layer, horizon, roi,
     const point = actorPoints[index];
     const actorColor = record.topview.actors[index].color;
     context.globalAlpha = observationNeighbors.has(index) ? .73 : focusOpacity(focused, index);
+    if (showRoiContacts && !showDepth) marker(point, layerColors.roi, 5.8, true);
     marker(point, actorColor);
     if (futureEndpoints[index]) {
       const endpoint = project(futureEndpoints[index].point);
