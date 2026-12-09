@@ -1,6 +1,6 @@
 import {
-  cameraStages as stages, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, predictionTimes, preventionReplay,
-} from './research-prevention.mjs?v=1';
+  cameraStages as stages, createTopview, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
+} from './research-prevention.mjs?v=2';
 
 const stageSeconds = 1.8;
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -22,6 +22,9 @@ function mount(root, { scene, source, layout, timeline, masks }) {
   const description = get('description');
   const time = get('time-label');
   const horizons = get('horizons');
+  const mapCanvas = get('map');
+  const mapCount = get('map-count');
+  const drawTopview = createTopview(mapCanvas, timeline);
   const keepsDecodedClock = 'requestVideoFrameCallback' in video;
 
   let stageIndex = 0;
@@ -69,6 +72,9 @@ function mount(root, { scene, source, layout, timeline, masks }) {
     description.hidden = original;
     indicator.hidden = !original;
     canvas.setAttribute('aria-label', '동일 시각의 PREVENTION 장면 · ' + (original ? '원본 영상' : name));
+    mapCanvas.setAttribute('aria-label', '같은 PREVENTION 프레임의 탑뷰 · ' + name +
+      (key === 'dtgca' ? ' · +' + horizon + '초' : ''));
+    updateViews();
     legend.hidden = original;
     horizons.hidden = original || key !== 'dtgca';
     horizonButtons.forEach((control, index) => control.setAttribute('aria-pressed', String(horizon === predictionTimes[index])));
@@ -88,6 +94,12 @@ function mount(root, { scene, source, layout, timeline, masks }) {
     root.dataset.compareStage = String(stageIndex);
   }
 
+  function updateViews() {
+    const dual = !original && (keepsDecodedClock || video.paused);
+    get('map-panel').hidden = !dual;
+    get('views').dataset.dual = String(dual);
+  }
+
   function draw() {
     if (!ready || video.readyState < 2 || video.seeking) return;
     if (submitted !== null && lastDecoded !== submitted && keepsDecodedClock) return;
@@ -100,6 +112,8 @@ function mount(root, { scene, source, layout, timeline, masks }) {
     drawSourceFrame(video, canvas, context, layout);
     if (!original && (keepsDecodedClock || video.paused)) {
       drawVerifiedLayers(canvas, context, record, stages[stageIndex].key, horizon, masks.get(record.first));
+      drawTopview(record, stages[stageIndex].key, horizon);
+      mapCount.textContent = '유효 ' + record.topview.actors.filter(actor => actor.xy).length + ' / ROI ' + record.actors.length + '대';
     }
     roiCount.hidden = original || !stages[stageIndex].showRoiCount;
     roiCount.textContent = 'ROI 포함 ' + record.actors.length + '대';
@@ -134,6 +148,7 @@ function mount(root, { scene, source, layout, timeline, masks }) {
   function updatePlayback() {
     play.textContent = video.paused ? '영상 재생' : '영상 일시정지';
     auto.setAttribute('aria-pressed', String(automatic));
+    updateViews();
     if (animation !== null) cancelAnimationFrame(animation);
     animation = null;
     lastTick = null;
@@ -251,7 +266,7 @@ function mount(root, { scene, source, layout, timeline, masks }) {
 }
 
 const comparison = document.querySelector('[data-prevention-compare]');
-if (comparison) preventionReplay.then(replay => mount(comparison, replay)).catch(() => {
+if (comparison) loadPreventionReplay('prevention-gap-change').then(replay => mount(comparison, replay)).catch(() => {
   comparison.hidden = false;
   comparison.querySelector('[data-compare-loading]').textContent = '영상과 일치하는 PREVENTION 분석 자료를 불러오지 못했습니다.';
 });

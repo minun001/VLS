@@ -1,18 +1,27 @@
 import {
-  cameraStages, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, layerColors, predictionTimes, preventionReplay,
-} from './research-prevention.mjs?v=1';
+  cameraStages, createTopview, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
+} from './research-prevention.mjs?v=2';
 
 const stages = [
   { key: 'source', label: '원본 영상' },
-  { key: 'roi', label: '도로 ROI', duration: 2200, overlay: 'roi', detail: cameraStages[0].detail },
-  { key: 'distance', label: '차량 깊이', duration: 2000, overlay: 'distance', detail: cameraStages[1].detail },
-  { key: 'topview', label: '탑뷰', duration: 2100, detail: 'ROI 차량 가운데 유효 깊이가 있는 차량을 Ego 기준으로 배치합니다.' },
-  { key: 'observed', label: '관측 TKG', duration: 2600 },
-  { key: 'trajectory', label: 'DTGCA 예측', duration: 3600, future: true, detail: '저장된 미래 좌표와 차량별 5초 후 기동입니다.' },
-  { key: 'prediction', label: '예측 TKG', duration: 3600, future: true, detail: '같은 미래 시각의 차량 위치끼리 연결합니다.' },
-  { key: 'ar', label: 'Ego AR', duration: 3200, overlay: 'ar', detail: '이 프레임의 VLM은 Ego 판단을 보류했습니다.' },
+  { key: 'roi', label: '도로 ROI', duration: 2200, road: 'roi', map: 'topview', detail: cameraStages[0].detail },
+  { key: 'distance', label: '차량 깊이', duration: 2000, road: 'distance', map: 'topview', detail: cameraStages[1].detail },
+  { key: 'topview', label: '탑뷰', duration: 2100, road: 'roi', map: 'topview', detail: '같은 색은 Road뷰와 탑뷰에서 같은 ROI 차량을 가리킵니다.' },
+  { key: 'observed', label: '관측 TKG', duration: 2600, road: 'observed', map: 'observed' },
+  { key: 'trajectory', label: 'DTGCA 예측', duration: 3600, road: 'trajectory', map: 'trajectory', future: true,
+    detail: '같은 미래 시점의 차량별 궤적과 5초 후 기동입니다.' },
+  { key: 'prediction', label: '예측 TKG', duration: 3600, road: 'dtgca', map: 'dtgca', future: true,
+    detail: '양쪽 화면에서 같은 미래 시각의 차량끼리 연결합니다.' },
+  { key: 'ar', label: 'Ego AR', duration: 3200, road: 'ar', map: 'dtgca' },
 ];
 const maneuvers = { LK: 'LK · 차로 유지', LLC: 'LLC · 좌측 변경', RLC: 'RLC · 우측 변경' };
+const speedActions = {
+  ABSTAIN: '가속·감속 보류',
+  MAINTAIN_SPEED: '속도 유지',
+  CONSIDER_ACCELERATION: '가속 고려',
+  CONSIDER_DECELERATION: '감속 고려',
+  CONSIDER_STOP: '정지 고려',
+};
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function button(text, action) {
@@ -35,85 +44,6 @@ function stroke(context, points, color, width = 1, pattern = []) {
   context.setLineDash([]);
 }
 
-function node(context, [x, y], color, open = false) {
-  context.beginPath();
-  context.arc(x, y, open ? 5 : 4, 0, Math.PI * 2);
-  context.fillStyle = open ? '#101821' : color;
-  context.strokeStyle = open ? color : '#101821';
-  context.lineWidth = 1.4;
-  context.fill();
-  context.stroke();
-}
-
-function buildMap(canvas, context, anchor, reference) {
-  const { width, height } = canvas;
-  const values = reference.topview.flatMap(actor =>
-    [actor.xy, ...actor.past.flat(), ...actor.forecast.map(item => item.xy)].filter(Boolean));
-  const far = Math.ceil((Math.max(...values.map(point => point[0])) + 3) / 20) * 20;
-  const side = Math.max(5, 1 + Math.ceil(Math.max(...values.map(point => Math.abs(point[1])))));
-  const originY = height - 33;
-  const project = ([forward, left]) => [width * .5 - left * width * .38 / side, originY - forward * (height - 60) / far];
-  const positions = reference.topview.map(actor => actor.xy ? project(actor.xy) : null);
-  const ego = project([0, 0]);
-
-  function background(horizon) {
-    context.fillStyle = '#101821';
-    context.fillRect(0, 0, width, height);
-    context.font = '600 12px system-ui, sans-serif';
-    context.fillStyle = '#c4d2dc';
-    context.fillText('전방 ↑ · model-m', 14, 19);
-    if (horizon !== null) context.fillText('+' + horizon + '초', width - 54, 19);
-    for (let distance = 0; distance <= far; distance += 20) {
-      const y = project([distance, 0])[1];
-      stroke(context, [[width * .11, y], [width * .89, y]], '#334452');
-      context.fillText(String(distance), 24, y + 4);
-    }
-    for (const sideFraction of [-1, -.5, 0, .5, 1]) {
-      const lateral = sideFraction * side;
-      stroke(context, [project([0, lateral]), project([far, lateral])], '#334452');
-    }
-    context.fillText('좌측', width * .12, height - 12);
-    context.fillText('우측', width * .85, height - 12);
-  }
-
-  return function draw(stage, horizon) {
-    const future = stage.future;
-    background(future ? horizon : null);
-    const selected = reference.topview.map(actor => actor.forecast.find(point => point.time === horizon));
-    if (future) {
-      reference.topview.forEach((actor, index) => {
-        if (!positions[index] || !selected[index]) return;
-        const path = actor.forecast.filter(point => point.time <= horizon).map(point => project(point.xy));
-        stroke(context, [positions[index], ...path], actor.color, 2.2);
-      });
-    }
-    if (stage.key === 'observed') {
-      for (const actor of reference.topview) {
-        for (const segment of actor.past) stroke(context, segment.map(project), actor.color + '7d', 1.15);
-      }
-      for (const [source, target, kind] of anchor.observation) {
-        const from = source === -1 ? ego : positions[source];
-        const to = positions[target];
-        if (from && to) stroke(context, [from, to], layerColors[kind], kind === 'lead' ? 2.6 : 1.2, kind === 'ego' ? [3, 4] : []);
-      }
-    }
-    if (stage.key === 'prediction') {
-      for (const [source, target, time] of reference.prediction) {
-        if (time === horizon) {
-          stroke(context, [project(selected[source].xy), project(selected[target].xy)], layerColors.forecast, 1.65, [5, 4]);
-        }
-      }
-    }
-    reference.topview.forEach((actor, index) => {
-      if (positions[index]) node(context, positions[index], actor.color);
-      if (future && selected[index]) node(context, project(selected[index].xy), actor.color, true);
-    });
-    node(context, ego, '#f4f8fb');
-    context.fillStyle = '#f4f8fb';
-    context.fillText('Ego', ego[0] + 10, ego[1] + 4);
-  };
-}
-
 function mount(root, { source, layout, anchor, reference, masks }) {
   const get = name => root.querySelector('[data-decision-' + name + ']');
   const video = get('video');
@@ -133,8 +63,14 @@ function mount(root, { source, layout, anchor, reference, masks }) {
   firstSource.width = cachedSource.width = canvas.width = layout.width;
   firstSource.height = cachedSource.height = canvas.height = layout.height;
   const cachedCtx = cachedSource.getContext('2d');
-  const drawMap = buildMap(canvas, ctx, anchor, reference);
+  const mapCanvas = get('map');
+  const drawMap = createTopview(mapCanvas, [anchor]);
   const roiMask = masks.get(anchor.first);
+  const corridor = reference.corridor;
+  const corridorImage = corridor ? new Image() : null;
+  const laneKeeping = reference.decision === 'LK';
+  const mapCount = anchor.topview.actors.filter(actor => actor.xy).length;
+  get('map-count').textContent = '유효 ' + mapCount + ' / ROI ' + anchor.actors.length + '대';
   const sourceSeconds = reference.frame / layout.fps;
   const sourceDuration = sourceSeconds * 1000;
   const sourceTime = sourceSeconds.toFixed(2) + '초';
@@ -165,12 +101,21 @@ function mount(root, { source, layout, anchor, reference, masks }) {
     }
     if (!anchorReady) return;
     const stage = stages[current];
-    if (original || stage.overlay) {
-      ctx.drawImage(cachedSource, 0, 0);
-      if (stage.overlay && !original) drawVerifiedLayers(canvas, ctx, anchor, stage.overlay, horizon, roiMask, reference.evidence);
-    } else {
-      drawMap(stage, horizon);
+    ctx.drawImage(cachedSource, 0, 0);
+    if (!original) {
+      if (stage.key === 'ar' && corridorImage?.complete && corridorImage.naturalWidth) {
+        ctx.drawImage(corridorImage, 0, 0, canvas.width, canvas.height);
+        for (const [x, y, half] of corridor.arrows) {
+          const w = half * canvas.width;
+          const cx = x * canvas.width;
+          const cy = y * canvas.height;
+          stroke(ctx, [[cx - w, cy + w * .22], [cx, cy - w * .27], [cx + w, cy + w * .22]], '#d8f8ff', 2);
+        }
+      }
+      drawVerifiedLayers(canvas, ctx, anchor, stage.road, horizon, roiMask, reference.evidence);
     }
+    const mapHorizon = stage.key === 'ar' ? predictionTimes.at(-1) : horizon;
+    drawMap(anchor, stage.map, mapHorizon);
     root.dataset.decisionFrame = String(reference.frame);
   }
 
@@ -201,7 +146,10 @@ function mount(root, { source, layout, anchor, reference, masks }) {
 
   function updateStage() {
     const stage = stages[current];
-    const future = stage.future && !original;
+    const future = stage.future;
+    const dual = current !== 0;
+    get('map-panel').hidden = !dual;
+    get('views').dataset.dual = String(dual);
     root.dataset.stage = stage.key;
     root.dataset.activeHorizon = future ? String(horizon) : '';
     canvas.setAttribute('aria-label', 'PREVENTION · ' + (original ? '기준 원본 프레임' : stage.label) +
@@ -216,10 +164,12 @@ function mount(root, { source, layout, anchor, reference, masks }) {
     horizons.hidden = !future;
     get('source').textContent = current === 0 ? 'PREVENTION 전방 영상' : 'PREVENTION · 기준 ' + sourceTime;
     get('position').textContent = current ? stage.label : '';
-    const observed = lead ? '하늘색 실선은 동일 차로 선행차, 청록색은 주변 차량쌍, 가는 선은 이전 관측 위치입니다.' :
-      '청록색은 주변 차량쌍, 가는 선은 이전 관측 위치입니다.';
-    detail.textContent = original ? 'VLS 결과와 같은 기준 프레임입니다.' :
-      stage.key === 'observed' ? observed : stage.detail ?? '';
+    const observed = lead ? '하늘색 실선은 동일 차로 선행차, 청록색은 주변 차량쌍입니다.' : '청록색은 주변 차량쌍입니다.';
+    const advisory = laneKeeping ? '차선 경계와 전방 여유 확인을 조건으로 한 연구용 LK입니다.' : '이 프레임의 VLM은 Ego 판단을 보류했습니다.';
+    mapCanvas.setAttribute('aria-label', '같은 기준 프레임의 탑뷰 · ' + stage.label +
+      (future ? ' · +' + horizon + '초' : ''));
+    detail.textContent = original ? '탑뷰와 같은 기준 프레임의 전방 원본입니다.' :
+      stage.key === 'ar' ? advisory : stage.key === 'observed' ? observed : stage.detail ?? '';
     detail.hidden = !detail.textContent;
     draw();
     updateReadout();
@@ -342,7 +292,7 @@ function mount(root, { source, layout, anchor, reference, masks }) {
   }));
   stageList.append(...stageButtons);
   horizons.append(...timeButtons);
-  actors.replaceChildren(...reference.topview.map((actor, index) => {
+  actors.replaceChildren(...anchor.topview.actors.map((actor, index) => {
     const row = document.createElement('li');
     const swatch = document.createElement('i');
     const name = document.createElement('strong');
@@ -354,7 +304,13 @@ function mount(root, { source, layout, anchor, reference, masks }) {
     row.append(swatch, name, move);
     return row;
   }));
-  get('action').textContent = reference.decision === 'HOLD' ? '판단 보류' : '';
+  get('action').textContent = laneKeeping ? 'LK · 조건부 차로 유지' : '판단 보류';
+  get('speed').textContent = '속도 · ' + (speedActions[reference.longitudinal] ?? '판단 보류');
+  ar.dataset.action = reference.decision;
+  if (corridorImage) {
+    corridorImage.addEventListener('load', draw, { once: true });
+    corridorImage.src = corridor.mask;
+  }
 
   peek.addEventListener('click', () => {
     stop('ready');
@@ -425,6 +381,6 @@ function mount(root, { source, layout, anchor, reference, masks }) {
 }
 
 const hero = document.querySelector('[data-research-decision]');
-if (hero) preventionReplay.then(replay => mount(hero, replay)).catch(() => {
+if (hero) loadPreventionReplay('prevention-lane-keeping').then(replay => mount(hero, replay)).catch(() => {
   hero.querySelector('[data-decision-loading]').textContent = '같은 프레임의 PREVENTION 영상과 저장 결과를 불러오지 못했습니다.';
 });

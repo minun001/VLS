@@ -76,7 +76,8 @@ function App() {
   const shell = useRef(null);
   const previousView = useRef(view === 'fullscreen' ? 'showcase' : view);
   const registry = useReplay();
-  const scenes = registry?.catalogue.scenes.filter(scene => scene.assets.some(asset => asset.scope !== 'frame_comparison_video')) ?? [];
+  const scenes = registry?.catalogue.scenes.filter(scene =>
+    scene.assets.some(asset => asset.scope !== 'frame_comparison_video' && asset.scope !== 'frame_analysis')) ?? [];
   const scene = scenes.find(item => item.id === sceneId) ?? scenes[0];
   const replay = useSceneAssets(kind === 'replay' ? scene : null);
   const showingReplay = Boolean(scene && kind === 'replay');

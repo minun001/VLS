@@ -76,6 +76,14 @@
   padding: 7px var(--player-inset); border-bottom: 1px solid var(--rule); font-size: .82rem; color: #565e64;
 }
 .research-player-context > :last-child { margin-inline-start: auto; }
+.research-views { display: grid; grid-template-columns: minmax(0, 1fr); }
+.research-views[data-dual='true'] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
+.research-view-label {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  padding: 5px 9px; background: #eef2f4; font-size: .78rem; font-weight: 700; color: #263944;
+}
+.research-view-label span { color: #506571; font-size: .72rem; }
+.research-map-screen { display: block; width: 100%; height: auto; aspect-ratio: 16 / 5; background: #101821; }
 .research-player-controls { padding: 10px var(--player-inset); }
 .research-compare-toolbar { display: flex; justify-content: flex-end; }
 .research-compare-switch {
@@ -138,6 +146,10 @@
 }
 .research-decision-ar span { display: block; font-size: clamp(.62rem, 1.4vw, .84rem); }
 .research-decision-ar strong { display: block; color: #ffda91; font-size: clamp(.88rem, 2.3vw, 1.5rem); }
+.research-decision-ar[data-action='LK'] { border-left-color: #9ae3f7; }
+.research-decision-ar[data-action='LK'] strong { color: #cff3ff; }
+.research-views[data-dual='true'] .research-decision-ar strong { font-size: clamp(.85rem, 1.75vw, 1.18rem); }
+.research-decision-ar [data-decision-speed] { color: #f5d69e; margin-top: 2px; }
 .research-maneuver-ar { padding: clamp(4px, 1vw, 12px); border-left-color: #87dcf4; }
 .research-maneuver-meta { display: flex; align-items: baseline; gap: clamp(7px, 1vw, 13px); line-height: 1.2; }
 .research-maneuver-cue {
@@ -193,6 +205,7 @@
   .research-summary, .research-detail-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) {
+  .research-views[data-dual='true'] { grid-template-columns: minmax(0, 1fr); }
   .research-replay-controls { grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 7px; }
   .research-replay-controls button, .research-replay-scenes button { padding-inline: 7px; font-size: .8rem; }
   .research-replay-seek { gap: 6px; font-size: .72rem; }

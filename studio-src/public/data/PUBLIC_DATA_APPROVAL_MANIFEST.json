@@ -33,10 +33,28 @@
       "scope": "frame_analysis",
       "path": "data/replay/prevention-gap-change/frame-analysis.json",
       "status": "APPROVED_FOR_INTERNET",
-      "sha256": "7e43f41d46701d6dede020be9ec58f3730db999c60fbc7b7543a667de442ae56",
+      "sha256": "8fe885310fd7bff16f1d99a264945ad3566ebf19861bdf061b4376fbca812332",
       "license": "CC BY-NC-SA 4.0",
-      "attribution": "The PREVENTION Dataset · INVETT Research Group, Universidad de Alcalá · VLS 단계별 시각화",
-      "approvalRef": "https://prevention-dataset.uah.es/ · CC BY-NC-SA 4.0 · 공개 VLS 원본 영상과 VLS 적용 결과 게시 요청 (2026-12-09)"
+      "attribution": "The PREVENTION Dataset · INVETT Research Group, Universidad de Alcalá · VLS 시각화 및 비식별 편집",
+      "approvalRef": "https://prevention-dataset.uah.es/ · CC BY-NC-SA 4.0 · 공개 VLS LK 및 전방·탑뷰 시연 요청 (2026-12-09)"
+    },
+    {
+      "scope": "frame_comparison_video",
+      "path": "data/replay/prevention-lane-keeping/original.mp4",
+      "status": "APPROVED_FOR_INTERNET",
+      "sha256": "6e66c465c9d8400d78a5c536d5be94f12465d11d197002d39723b83dbabae4cd",
+      "license": "CC BY-NC-SA 4.0",
+      "attribution": "The PREVENTION Dataset · INVETT Research Group, Universidad de Alcalá · VLS 시각화 및 비식별 편집",
+      "approvalRef": "https://prevention-dataset.uah.es/ · CC BY-NC-SA 4.0 · 공개 VLS LK 및 전방·탑뷰 시연 요청 (2026-12-09)"
+    },
+    {
+      "scope": "frame_analysis",
+      "path": "data/replay/prevention-lane-keeping/frame-analysis.json",
+      "status": "APPROVED_FOR_INTERNET",
+      "sha256": "9964fcb8572860e2eacdccb3805f2b8ace8446a0a070cddf50a58b153469ce47",
+      "license": "CC BY-NC-SA 4.0",
+      "attribution": "The PREVENTION Dataset · INVETT Research Group, Universidad de Alcalá · VLS 시각화 및 비식별 편집",
+      "approvalRef": "https://prevention-dataset.uah.es/ · CC BY-NC-SA 4.0 · 공개 VLS LK 및 전방·탑뷰 시연 요청 (2026-12-09)"
     }
   ]
 }

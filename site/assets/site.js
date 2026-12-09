@@ -68,7 +68,7 @@ function researchLinks(scenes) {
     link.className = 'text-link';
     if (asset(scene, 'frame_comparison_video')) {
       if (!asset(scene, 'frame_analysis')) continue;
-      link.href = new URL('research/#prevention-compare', project).href;
+      link.href = new URL(scene.id === 'prevention-lane-keeping' ? 'research/#roi-to-ego' : 'research/#prevention-compare', project).href;
     } else {
       link.href = experienceUrl(project, { scene: scene.id, view: 'analysis' });
     }

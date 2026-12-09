@@ -31,6 +31,24 @@
         }
       ],
       "actual_model_generated": true
+    },
+    {
+      "id": "prevention-lane-keeping",
+      "label": "조건부 차로 유지",
+      "category": "advisory",
+      "fps": 30,
+      "reference_seconds": 2,
+      "actual_model_generated": true,
+      "assets": [
+        {
+          "scope": "frame_comparison_video",
+          "path": "data/replay/prevention-lane-keeping/original.mp4"
+        },
+        {
+          "scope": "frame_analysis",
+          "path": "data/replay/prevention-lane-keeping/frame-analysis.json"
+        }
+      ]
     }
   ]
 }
