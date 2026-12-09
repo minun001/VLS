@@ -1,4 +1,4 @@
-export const scopes = ['observation_video', 'demonstration_video', 'frame_comparison_video', 'anchor_image',
+export const scopes = ['observation_video', 'demonstration_video', 'frame_comparison_video', 'frame_analysis', 'anchor_image',
   'stage_original_image', 'stage_prediction_image', 'stage_intelligence_image', 'tracks',
   'observation_tkg', 'prediction_tkg', 'future_prediction', 'ego_paths', 'vlm_results', 'timeline'] as const;
 export const categories = ['continuous', 'interaction', 'maneuver', 'advisory', 'uncertainty'] as const;
@@ -23,7 +23,7 @@ export type ApprovalManifest = { version: 1; entries: Approval[] };
 export const catalogueFile = 'data/PUBLIC_REPLAY_MANIFEST.json';
 export const approvalFile = 'data/PUBLIC_DATA_APPROVAL_MANIFEST.json';
 const jsonScopes: readonly Scope[] = [
-  'tracks', 'observation_tkg', 'prediction_tkg', 'future_prediction', 'ego_paths', 'vlm_results', 'timeline',
+  'tracks', 'observation_tkg', 'prediction_tkg', 'future_prediction', 'ego_paths', 'vlm_results', 'timeline', 'frame_analysis',
 ];
 
 function check(condition: unknown, message: string): asserts condition {
@@ -87,6 +87,10 @@ export function approvedCatalogue(catalogue: Catalogue, manifest: ApprovalManife
           (!frame.selected_graph || frame.vehicle_count > 0)), '프레임별 ROI 확인 기록이 일치하지 않습니다.');
     }
     if (seen.has('timeline')) check(seen.has('observation_video'), '재생 시각과 연결된 관측 영상이 필요합니다.');
+    if (seen.has('frame_analysis')) {
+      check(seen.has('frame_comparison_video') && Number.isFinite(scene.reference_seconds),
+        '프레임 분석에 연결된 비교 영상과 기준 시각이 필요합니다.');
+    }
     if (['stage_original_image', 'stage_prediction_image', 'stage_intelligence_image'].some(scope => seen.has(scope as Scope))) {
       check(Number.isFinite(scene.reference_seconds), '세 단계 이미지에는 동일 장면의 기준 시각이 필요합니다.');
     }

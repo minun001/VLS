@@ -33,9 +33,10 @@ async function json(path) {
 
 export function publicMedia(asset, type) {
   if (!asset || typeof asset.path !== 'string' ||
-      !/^data\/replay\/(?:[\w-]+\/)*[\w-]+\.(?:mp4|webm|webp|jpg|png)$/.test(asset.path)) return;
+      !/^data\/replay\/(?:[\w-]+\/)*[\w-]+\.(?:mp4|webm|webp|jpg|png|json)$/.test(asset.path)) return;
   if (type === 'image' && !/\.(?:webp|jpg|png)$/.test(asset.path)) return;
   if (type === 'video' && !/\.(?:mp4|webm)$/.test(asset.path)) return;
+  if (type === 'analysis' && (asset.scope !== 'frame_analysis' || !asset.path.endsWith('.json'))) return;
   return new URL('studio/' + asset.path, project).href;
 }
 
@@ -47,10 +48,13 @@ async function approvedScenes() {
       !Array.isArray(catalogue.scenes) || !Array.isArray(approvals.entries)) return [];
   const approved = new Map(approvals.entries.filter(entry => entry.status === 'APPROVED_FOR_INTERNET' &&
     /^[a-f0-9]{64}$/.test(entry.sha256) && [entry.license, entry.attribution, entry.approvalRef].every(value =>
-      typeof value === 'string' && value.trim())).map(entry => [entry.path, entry.scope]));
+      typeof value === 'string' && value.trim())).map(entry => [entry.path, entry]));
   return catalogue.scenes.filter(scene => /^[\w-]+$/.test(scene.id) && typeof scene.label === 'string' &&
     scene.label.trim() && Array.isArray(scene.assets) && scene.assets.length > 0 &&
-    scene.assets.every(asset => approved.get(asset.path) === asset.scope));
+    scene.assets.every(asset => approved.get(asset.path)?.scope === asset.scope))
+    .map(scene => ({
+      ...scene, assets: scene.assets.map(asset => ({ ...asset, sha256: approved.get(asset.path).sha256 })),
+    }));
 }
 
 const asset = (scene, scope) => scene.assets.find(item => item.scope === scope);
@@ -63,9 +67,8 @@ function researchLinks(scenes) {
     const link = document.createElement('a');
     link.className = 'text-link';
     if (asset(scene, 'frame_comparison_video')) {
-      const url = new URL('research/#prevention-compare', project);
-      url.searchParams.set('compare', scene.id);
-      link.href = url.href;
+      if (!asset(scene, 'frame_analysis')) continue;
+      link.href = new URL('research/#prevention-compare', project).href;
     } else {
       link.href = experienceUrl(project, { scene: scene.id, view: 'analysis' });
     }
@@ -73,7 +76,7 @@ function researchLinks(scenes) {
     row.append(link);
     list.append(row);
   }
-  program.hidden = false;
+  program.hidden = !list.childElementCount;
 }
 
 async function showTechnology(scenes) {

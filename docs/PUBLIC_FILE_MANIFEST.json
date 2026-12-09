@@ -2,7 +2,7 @@
   "version": 1,
   "base": "/VLS/",
   "scope": "PUBLIC_STATIC_SITE",
-  "approvedResearchFileCount": 2,
+  "approvedResearchFileCount": 3,
   "entries": [
     {
       "path": "assets/content.mjs",
@@ -219,20 +219,26 @@
     {
       "path": "assets/research-compare.mjs",
       "scope": "PUBLIC_SITE",
-      "bytes": 18295,
-      "sha256": "8b06930bd09ce5448ab54b45454cef015e7acd0b4badaff04c2819241ca0dc0f"
+      "bytes": 8556,
+      "sha256": "2a8de88ba0415430fb30f3eb4ffcd602adb19e5a7965e5c1291cfa24755bc493"
     },
     {
       "path": "assets/research-decision.mjs",
       "scope": "PUBLIC_SITE",
-      "bytes": 28355,
-      "sha256": "1b02b55e5b35f61be9c146838d0df33185697483055cbccdd449535473b6f4d9"
+      "bytes": 16616,
+      "sha256": "8f0c9beb2d216f99da44037047ae81388162c2b42a9d8166583ef413f2bf67b7"
+    },
+    {
+      "path": "assets/research-prevention.mjs",
+      "scope": "PUBLIC_SITE",
+      "bytes": 7948,
+      "sha256": "2cf17052eeeae514fef738e7682f5ed20c0f07c70b13ca081f3d48dc55ceebfa"
     },
     {
       "path": "assets/research-replay.css",
       "scope": "PUBLIC_SITE",
-      "bytes": 16552,
-      "sha256": "821af0353b8eddad30cbb6c07f1874227801ccd5dfe5380c11501857ffaf8a2d"
+      "bytes": 14645,
+      "sha256": "6d7d059e0a91136e835d8d760ac4e4bfe66f6d484ae7a1fda81a9efc362de5a2"
     },
     {
       "path": "assets/research-replay.mjs",
@@ -294,8 +300,8 @@
     {
       "path": "assets/site.js",
       "scope": "PUBLIC_SITE",
-      "bytes": 5816,
-      "sha256": "5fb532ca4b8d5a7348eb72b6f924d643fbfd8d0873bf80628f26c9d519eee2d9"
+      "bytes": 6064,
+      "sha256": "758e0cf26203fc30b37b8fccbd21e24b776db50c46a005469805a4b9ec42e768"
     },
     {
       "path": "assets/visualization.mjs",
@@ -328,7 +334,7 @@
       "path": "experience/index.html",
       "scope": "PUBLIC_SITE",
       "bytes": 2707,
-      "sha256": "ba980e7a35476dbb3f4491a6eab36fa9490326c3de0af54ae21e826466c086e5"
+      "sha256": "6245a2d43d93f5cdfaec94849245563d323b6c89fb28f72580aea813d8fbf13d"
     },
     {
       "path": "index.html",
@@ -345,8 +351,8 @@
     {
       "path": "research/index.html",
       "scope": "PUBLIC_SITE",
-      "bytes": 16224,
-      "sha256": "198325917506e8ca97185d641598bcd976daf04705a3657224d7b939e6dcb7c1"
+      "bytes": 13552,
+      "sha256": "f429c68f1c6b143fc3109c96c5f41f2df6c6931130375a9a9c7c97a8210768f5"
     },
     {
       "path": "studio/assets/index-BxhAn89h.css",
@@ -355,16 +361,10 @@
       "sha256": "cd59e3b42b6562ffebbfe9d10775e4bbe674b13e826ae2a0688c10b070f87a93"
     },
     {
-      "path": "studio/assets/index-D1e9SEGg.js",
+      "path": "studio/assets/index-e1atFrXf.js",
       "scope": "PUBLIC_SITE",
-      "bytes": 235820,
-      "sha256": "064c1609a91c3f541a2f08025ab2b3a9c7d1590f3176190505cb68918d8ba1b8"
-    },
-    {
-      "path": "studio/assets/scene-replay-BvkDfiHL.js",
-      "scope": "PUBLIC_SITE",
-      "bytes": 22241,
-      "sha256": "1f8f9b88b89c30381feb8470a151981c8f7e70dc4ae73cf643c57351e96b5129"
+      "bytes": 236035,
+      "sha256": "d3d35c53249ecfdbe5b792603de316d547736763d3eaa323ddcdbbcdb1e18e5d"
     },
     {
       "path": "studio/assets/scene-replay-ni0ZSOS-.css",
@@ -373,16 +373,38 @@
       "sha256": "22bd51420e03ac85999ff294a6f64dc34800ae69378322eb3470bac604054a45"
     },
     {
+      "path": "studio/assets/scene-replay-pupw8lRx.js",
+      "scope": "PUBLIC_SITE",
+      "bytes": 22241,
+      "sha256": "f5c001d075c377645c9acd8de416f6d7e53c3e2b08ab9510328022516a961b9e"
+    },
+    {
       "path": "studio/data/PUBLIC_DATA_APPROVAL_MANIFEST.json",
       "scope": "PUBLIC_SITE",
-      "bytes": 1523,
-      "sha256": "f0043fadab1f53f857a7c48152d59e322756bed18f3794f7c5cdf78c54482582"
+      "bytes": 2077,
+      "sha256": "a0d410a4a80de85762ddb7314c40e92d4a4a0f102c624fbb50e32c2e063149a6"
     },
     {
       "path": "studio/data/PUBLIC_REPLAY_MANIFEST.json",
       "scope": "PUBLIC_SITE",
-      "bytes": 729,
-      "sha256": "a6fbea48f99de5561a151eba624f3412eccfe66e3260ce453496fb6493c42f32"
+      "bytes": 896,
+      "sha256": "b9db4487271025b921e228b46c31eeecdd4fb8adeced89628c7510131d321ee2"
+    },
+    {
+      "path": "studio/data/replay/prevention-gap-change/frame-analysis.json",
+      "scope": "APPROVED_RESEARCH_REPLAY",
+      "bytes": 93231,
+      "sha256": "7e43f41d46701d6dede020be9ec58f3730db999c60fbc7b7543a667de442ae56",
+      "media": {
+        "type": "data",
+        "contentType": "application/json",
+        "classification": "ACTUAL_RESEARCH",
+        "approvalStatus": "APPROVED_FOR_INTERNET",
+        "attribution": "The PREVENTION Dataset · INVETT Research Group, Universidad de Alcalá · VLS 단계별 시각화",
+        "license": "CC BY-NC-SA 4.0",
+        "scene": "차량 간격 변화",
+        "scenarioType": "interaction"
+      }
     },
     {
       "path": "studio/data/replay/prevention-gap-change/frame-comparison.mp4",
@@ -396,7 +418,7 @@
         "approvalStatus": "APPROVED_FOR_INTERNET",
         "attribution": "The PREVENTION Dataset · INVETT Research Group, Universidad de Alcalá · VLS 시각화 및 비식별 편집",
         "license": "CC BY-NC-SA 4.0",
-        "scene": "차량 간격 변화 · F11444",
+        "scene": "차량 간격 변화",
         "scenarioType": "interaction"
       }
     },
@@ -412,7 +434,7 @@
         "approvalStatus": "APPROVED_FOR_INTERNET",
         "attribution": "The PREVENTION Dataset · INVETT Research Group, Universidad de Alcalá · VLS 시각화 및 비식별 편집",
         "license": "CC BY-NC-SA 4.0",
-        "scene": "차로 변경 예측 · F4575",
+        "scene": "차로 변경 예측",
         "scenarioType": "maneuver"
       }
     },

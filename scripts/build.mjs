@@ -45,6 +45,7 @@ const siteFiles = new Set([
   '.nojekyll','index.html','technology/index.html','experience/index.html','research/index.html',
   'assets/site.css','assets/site.js','assets/favicon.png','assets/visualization.mjs','assets/content.mjs',
   'assets/research-replay.css','assets/research-replay.mjs','assets/research-compare.mjs','assets/research-decision.mjs',
+  'assets/research-prevention.mjs',
   'assets/experience-redirect.js','data/illustration.json',
   ...illustrationMedia.keys(),
 ]);

@@ -1,0 +1,172 @@
+import { publicMedia, publicStudyScenes } from './site.js?v=2';
+
+export const predictionTimes = [1, 3, 5];
+export const layerColors = {
+  roi: '#59d9ad', lead: '#76c7ff', ego: '#b1c7d6', vehicle: '#62dfd1', forecast: '#d6b6ff', evidence: '#ffcf82',
+};
+const roadLegend = [['fill', layerColors.roi, '도로 ROI']];
+const edgeLegend = [
+  ['line', layerColors.lead, 'Ego–동일 차로 선행차'],
+  ['dash', layerColors.ego, '그 외 Ego 관측'],
+  ['line', layerColors.vehicle, '전방 차량쌍'],
+];
+const distanceLegend = ['range', '', '저장 전방 거리 · 가까움 → 멂'];
+export const cameraStages = [
+  { key: 'roi', name: '도로 ROI', detail: '저장된 도로 영역과 ROI 차량의 하단 접점입니다.',
+    legend: [...roadLegend, ['dot', layerColors.roi, 'ROI 차량']], showRoiCount: true },
+  { key: 'distance', name: '차량 깊이', detail: 'ROI 차량의 저장 전방 거리(model-m)를 표시합니다.',
+    legend: [...roadLegend, distanceLegend] },
+  { key: 'observed', name: '관측 TKG', detail: '같은 프레임의 Ego 기준점과 차량 하단 접점을 연결합니다.',
+    legend: [...roadLegend, ...edgeLegend] },
+  { key: 'dtgca', name: 'DTGCA 통합', detail: '관측 엣지 위에 선택 시점의 DTGCA 전방 투영을 표시합니다.',
+    legend: [...roadLegend, ...edgeLegend, ['dash', layerColors.forecast, 'DTGCA 궤적·미래 엣지']] },
+];
+
+export const preventionReplay = publicStudyScenes.then(async catalogue => {
+  const scene = catalogue.find(item => item.id === 'prevention-gap-change');
+  const video = scene?.assets.find(asset => asset.scope === 'frame_comparison_video');
+  const source = publicMedia(video, 'video');
+  const analysis = publicMedia(scene?.assets.find(asset => asset.scope === 'frame_analysis'), 'analysis');
+  if (!source || !analysis) throw new Error('공개 PREVENTION 영상과 분석 자료를 찾을 수 없습니다.');
+  const response = await fetch(analysis, { credentials: 'omit' });
+  if (!response.ok) throw new Error('PREVENTION 분석 자료를 불러올 수 없습니다.');
+  const data = await response.json();
+  if (data.version !== 1 || data.source.sha256 !== video.sha256 ||
+      data.source.fps !== scene.fps || data.reference.frame / scene.fps !== scene.reference_seconds ||
+      data.reference.decision !== 'HOLD') {
+    throw new Error('영상과 검증된 기준 결과가 일치하지 않습니다.');
+  }
+  const { source: layout, frames, reference } = data;
+  const timeline = [];
+  const masks = new Map();
+  for (const record of frames) {
+    if (record.first !== timeline.length || !Number.isSafeInteger(record.count) || record.count < 1 ||
+        !record.roiMask.startsWith('data:image/webp;base64,')) {
+      throw new Error('확인된 ROI와 영상 프레임이 일치하지 않습니다.');
+    }
+    timeline.push(...Array(record.count).fill(record));
+    const mask = new Image();
+    mask.src = record.roiMask;
+    masks.set(record.first, mask);
+  }
+  const anchor = timeline[reference.frame];
+  if (timeline.length !== layout.frameCount || anchor?.first !== reference.frame ||
+      anchor.actors.length !== reference.topview.length) {
+    throw new Error('같은 프레임의 차량과 예측 결과가 일치하지 않습니다.');
+  }
+  return { scene, source, layout, timeline, anchor, reference, masks };
+});
+
+export function hasSourceLayout(video, layout) {
+  return video.videoWidth === layout.width && video.videoHeight === layout.height * layout.rows &&
+    Math.round(video.duration * layout.fps) === layout.frameCount;
+}
+
+export function drawSourceFrame(video, canvas, context, layout) {
+  context.drawImage(video, 0, 0, layout.width, layout.height, 0, 0, canvas.width, canvas.height);
+}
+
+export function drawVerifiedLayers(canvas, context, record, layer, horizon, roi, evidence = []) {
+  const { width, height } = canvas;
+  const scale = Math.max(1, width / (canvas.clientWidth || width));
+  const project = ([x, y]) => [x * width, y * height];
+  const ego = project(record.ego);
+  const actorPoints = record.actors.map(actor => project(actor.point));
+  const hasEdges = layer === 'observed' || layer === 'dtgca';
+  const hasDistances = layer === 'distance' || layer === 'dtgca';
+  const ink = '#132432';
+  const rangeColors = ['#ffc377', '#78d3ba', '#91bafa', '#c6abf4'];
+  function line(points, color, weight = 1.6, dashed = false) {
+    if (points.length < 2) return;
+    context.beginPath();
+    context.moveTo(...points[0]);
+    for (const point of points.slice(1)) context.lineTo(...point);
+    context.lineWidth = weight * scale;
+    context.strokeStyle = color;
+    context.setLineDash(dashed ? [4 * scale, 3 * scale] : []);
+    context.stroke();
+    context.setLineDash([]);
+  }
+  function marker([x, y], color, radius = 3, open = false) {
+    context.beginPath();
+    context.arc(x, y, radius * scale, 0, Math.PI * 2);
+    context.fillStyle = open ? ink : color;
+    context.strokeStyle = open ? color : ink;
+    context.lineWidth = 1.25 * scale;
+    context.fill();
+    context.stroke();
+  }
+  function badge(text, [x, y], color, side = 1) {
+    context.font = '600 ' + 10 * scale + 'px system-ui, sans-serif';
+    context.textBaseline = 'middle';
+    const padding = 4 * scale;
+    const w = context.measureText(text).width + 2 * padding;
+    const left = Math.max(0, Math.min(width - w, x + (side > 0 ? padding : -w - padding)));
+    const top = Math.max(0, y - 15 * scale);
+    context.fillStyle = '#112333ef';
+    context.fillRect(left, top, w, 13 * scale);
+    context.fillStyle = color;
+    context.fillText(text, left + padding, top + 6.5 * scale);
+  }
+
+  context.save();
+  if (layer === 'ar') {
+    for (const actor of evidence) {
+      marker(actorPoints[actor], layerColors.evidence, 5.8, true);
+      badge('판단 근거', actorPoints[actor], layerColors.evidence);
+    }
+    context.restore();
+    return;
+  }
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  if (roi?.complete && roi.naturalWidth) context.drawImage(roi, 0, 0, width, height);
+  if (hasEdges) {
+    for (const [source, target, kind] of record.observation) {
+      const endpoints = [source === -1 ? ego : actorPoints[source], actorPoints[target]];
+      const lead = kind === 'lead';
+      line(endpoints, '#132432ba', lead ? 4 : 2.4, kind === 'ego');
+      line(endpoints, layerColors[kind], lead ? 2.4 : 1.25, kind === 'ego');
+    }
+  }
+  const futureEndpoints = [];
+  if (layer === 'dtgca') {
+    for (const actor of record.actors) {
+      let segment = [];
+      for (const point of actor.path) {
+        if (!point) {
+          line(segment, layerColors.forecast, 1.7, true);
+          segment = [];
+        } else if (point.time <= horizon) {
+          segment.push(project(point.point));
+        }
+      }
+      line(segment, layerColors.forecast, 1.7, true);
+      futureEndpoints.push(actor.path.find(point => point?.time === horizon));
+    }
+    for (const [source, target, time] of record.prediction) {
+      if (time !== horizon) continue;
+      const a = futureEndpoints[source];
+      const b = futureEndpoints[target];
+      if (a && b) line([project(a.point), project(b.point)], '#d6b6ffcf', 1.2, true);
+    }
+  }
+  for (const [index, actor] of record.actors.entries()) {
+    const point = actorPoints[index];
+    const forward = actor.forward;
+    const range = Number.isFinite(forward);
+    const tint = range ? rangeColors[Math.min(3, Math.floor(forward / 20))] : '#b8c9cf';
+    marker(point, layer === 'distance' ? tint : layerColors.roi);
+    if (hasDistances && range) badge(forward.toFixed(1), point, layer === 'distance' ? tint : '#eef6fa', -1);
+    if (futureEndpoints[index]) {
+      const endpoint = project(futureEndpoints[index].point);
+      marker(endpoint, layerColors.forecast, 4, true);
+      if (actor.move) badge(actor.move, endpoint, '#e6d0ff');
+    }
+  }
+  if (hasEdges) {
+    marker(ego, '#e1f4ff', 4);
+    badge('Ego', ego, '#e1f4ff');
+  }
+  context.restore();
+}
