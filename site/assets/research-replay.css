@@ -113,6 +113,10 @@
 .research-compare-screen { position: relative; isolation: isolate; aspect-ratio: 16 / 5; background: #202731; }
 .research-compare-screen canvas { display: block; width: 100%; height: 100%; }
 .research-comparison-layout canvas { cursor: pointer; }
+.research-decision[data-stage='source'] canvas { cursor: default; }
+.research-decision-map-caption { display: grid; gap: 8px; padding: 8px var(--player-inset); font-size: .8rem; }
+.research-decision-map-caption .research-compare-vehicles { padding: 0; }
+.research-decision [data-decision-ar] { pointer-events: none; }
 .research-compare-screen video, .research-decision-screen video {
   position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;
 }

@@ -219,26 +219,26 @@
     {
       "path": "assets/research-compare.mjs",
       "scope": "PUBLIC_SITE",
-      "bytes": 14919,
-      "sha256": "d217fdfbe2df10fbfa8dd5265e42e5fff144119235d0a4106db06500019e5ca2"
+      "bytes": 12814,
+      "sha256": "ee874029e289fe6fbc09d1422a40bc0143f08af0679b5acd3e96350dbc0fe6a2"
     },
     {
       "path": "assets/research-decision.mjs",
       "scope": "PUBLIC_SITE",
-      "bytes": 14937,
-      "sha256": "8134610b8926867363dea3e3ed3663efd364e64e52ea6672bd610536f1424de3"
+      "bytes": 16760,
+      "sha256": "b21e5358ed0539c5ed62a0eb1258a253d44b6214a574df2ec349f79265da7660"
     },
     {
       "path": "assets/research-prevention.mjs",
       "scope": "PUBLIC_SITE",
-      "bytes": 18772,
-      "sha256": "e4eb8979dfe83804ed62b70bf964a48071e9b266bda85d8134f7dadef301aaa4"
+      "bytes": 21113,
+      "sha256": "92c5173e979224d787796cdc10813bad37d79871119be374b05af94d5267638a"
     },
     {
       "path": "assets/research-replay.css",
       "scope": "PUBLIC_SITE",
-      "bytes": 16947,
-      "sha256": "8c5f5cbb44648836e258db65732903393653833771f8881cb0340616ba6b7730"
+      "bytes": 17265,
+      "sha256": "96e0633929e61a49744981b98db9f44ee840fd593bf6261eefe3ec46d95613ce"
     },
     {
       "path": "assets/research-replay.mjs",
@@ -351,8 +351,8 @@
     {
       "path": "research/index.html",
       "scope": "PUBLIC_SITE",
-      "bytes": 15088,
-      "sha256": "985e46bdee3d97e811f9d28df3715c4e92476276b9e0536609c759bd790f169e"
+      "bytes": 15797,
+      "sha256": "500556ea3831954e7dcf3187aa54d184cd409c88396d86e648015f121aeb8a8b"
     },
     {
       "path": "studio/assets/index-BIUA98iz.js",
@@ -382,7 +382,7 @@
       "path": "studio/data/PUBLIC_DATA_APPROVAL_MANIFEST.json",
       "scope": "PUBLIC_SITE",
       "bytes": 3184,
-      "sha256": "8039a6160fba07866d12db16ba8fda537266006c6f7d1ab86e54d99cb9c47648"
+      "sha256": "845904dc3800ea208e2b398efe20b9dfeec6d7f3fc0f1cd5628159ddc8968971"
     },
     {
       "path": "studio/data/PUBLIC_REPLAY_MANIFEST.json",
@@ -425,8 +425,8 @@
     {
       "path": "studio/data/replay/prevention-lane-keeping/frame-analysis.json",
       "scope": "APPROVED_RESEARCH_REPLAY",
-      "bytes": 203952,
-      "sha256": "9964fcb8572860e2eacdccb3805f2b8ace8446a0a070cddf50a58b153469ce47",
+      "bytes": 351601,
+      "sha256": "bc9ea5ca9817f2cc9c47c4a7853d3b6462964133d045b67e3e667e5be32bcc79",
       "media": {
         "type": "data",
         "contentType": "application/json",

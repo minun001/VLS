@@ -66,7 +66,7 @@ export async function loadPreventionReplay(id) {
   }
   const anchor = timeline[reference.frame];
   if (timeline.length !== layout.frameCount || anchor?.first !== reference.frame ||
-      (id === 'prevention-gap-change' && groundMasks.size !== frames.length) ||
+      groundMasks.size !== frames.length ||
       (reference.decision === 'LK' && !reference.corridor?.mask.startsWith('data:image/webp;base64,'))) {
     throw new Error('같은 프레임의 차량과 예측 결과가 일치하지 않습니다.');
   }
@@ -80,6 +80,74 @@ export function hasSourceLayout(video, layout) {
 
 export function drawSourceFrame(video, canvas, context, layout) {
   context.drawImage(video, 0, 0, layout.width, layout.height, 0, 0, canvas.width, canvas.height);
+}
+
+export function createVehiclePicker(road, map, choices, onSelect) {
+  let record = null;
+  let mapPoints = null;
+
+  function pointer(event, canvas) {
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    return [(event.clientX - left) / width, (event.clientY - top) / height];
+  }
+
+  road.addEventListener('click', event => {
+    if (!record) return;
+    const [x, y] = pointer(event, road);
+    let target = null;
+    let area = Infinity;
+    for (const [index, actor] of record.actors.entries()) {
+      if (!actor.box || !record.topview.actors[index].xy) continue;
+      const [left, top, right, bottom] = actor.box;
+      const size = (right - left) * (bottom - top);
+      if (x >= left && x <= right && y >= top && y <= bottom && size < area) {
+        target = index;
+        area = size;
+      }
+    }
+    onSelect(target);
+  });
+
+  map.addEventListener('click', event => {
+    if (!mapPoints) return;
+    const [x, y] = pointer(event, map);
+    let distance = 14;
+    let target = null;
+    for (const points of [mapPoints.positions, mapPoints.futurePositions]) {
+      for (const [index, point] of points.entries()) {
+        if (!point) continue;
+        const offset = Math.hypot((point[0] / map.width - x) * map.clientWidth,
+          (point[1] / map.height - y) * map.clientHeight);
+        if (offset < distance) {
+          target = index;
+          distance = offset;
+        }
+      }
+    }
+    onSelect(target);
+  });
+
+  return function update(next, points, focused = null) {
+    mapPoints = next ? points : null;
+    if (record !== next) {
+      record = next;
+      choices.hidden = !record;
+      choices.replaceChildren(...(record?.topview.actors ?? []).flatMap((actor, index) => {
+        if (!actor.xy) return [];
+        const control = document.createElement('button');
+        control.type = 'button';
+        control.textContent = actor.name + ' · ' + actor.xy[0].toFixed(1);
+        control.title = '전방 거리 ' + actor.xy[0].toFixed(1) + ' model-m';
+        control.dataset.vehicle = String(index);
+        control.style.setProperty('--vehicle-color', actor.color);
+        control.addEventListener('click', () => onSelect(index));
+        return [control];
+      }));
+    }
+    for (const choice of choices.children) {
+      choice.setAttribute('aria-pressed', String(Number(choice.dataset.vehicle) === focused));
+    }
+  };
 }
 
 function focusOpacity(focused, ...actors) {
@@ -218,7 +286,7 @@ export function createTopview(canvas, records, { integrated = false, groundMasks
       }
     }
     context.globalAlpha = 1;
-    if (integrated && stage === 'dtgca' && horizon === 5) {
+    if (integrated && future && horizon === 5) {
       const labels = [];
       const scale = Math.max(1, width / (canvas.clientWidth || width));
       for (const [index, sample] of endpoints.entries()) {

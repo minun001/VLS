@@ -51,7 +51,7 @@
       "scope": "frame_analysis",
       "path": "data/replay/prevention-lane-keeping/frame-analysis.json",
       "status": "APPROVED_FOR_INTERNET",
-      "sha256": "9964fcb8572860e2eacdccb3805f2b8ace8446a0a070cddf50a58b153469ce47",
+      "sha256": "bc9ea5ca9817f2cc9c47c4a7853d3b6462964133d045b67e3e667e5be32bcc79",
       "license": "CC BY-NC-SA 4.0",
       "attribution": "The PREVENTION Dataset · INVETT Research Group, Universidad de Alcalá · VLS 시각화 및 비식별 편집",
       "approvalRef": "https://prevention-dataset.uah.es/ · CC BY-NC-SA 4.0 · 공개 VLS LK 및 전방·탑뷰 시연 요청 (2026-12-09)"

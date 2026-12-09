@@ -1,12 +1,12 @@
 import {
-  cameraStages, createTopview, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
-} from './research-prevention.mjs?v=4';
+  cameraStages, createTopview, createVehiclePicker, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
+} from './research-prevention.mjs?v=5';
 
 const stages = [
   { key: 'source', label: '원본 영상' },
   { key: 'roi', label: '도로 ROI', duration: 2200, road: 'roi', map: 'topview', detail: cameraStages[0].detail },
   { key: 'distance', label: '차량 깊이', duration: 2000, road: 'distance', map: 'topview', detail: cameraStages[1].detail },
-  { key: 'topview', label: 'Top View', duration: 2100, road: 'roi', map: 'topview', detail: '같은 색은 Road View와 Top View에서 같은 ROI 차량을 가리킵니다.' },
+  { key: 'topview', label: 'Top View', duration: 2100, road: 'roi', map: 'topview', detail: '두 화면에서 같은 색은 같은 차량입니다. 차량을 선택하면 연결된 결과를 볼 수 있습니다.' },
   { key: 'observed', label: '관측 TKG', duration: 2600, road: 'observed', map: 'observed' },
   { key: 'trajectory', label: 'DTGCA 예측', duration: 3600, road: 'trajectory', map: 'trajectory', future: true,
     detail: '같은 미래 시점의 차량별 궤적과 5초 후 기동입니다.' },
@@ -14,7 +14,6 @@ const stages = [
     detail: '양쪽 화면에서 같은 미래 시각의 차량끼리 연결합니다.' },
   { key: 'ar', label: 'Ego AR', duration: 3200, road: 'ar', map: 'dtgca' },
 ];
-const maneuvers = { LK: 'LK · 차로 유지', LLC: 'LLC · 좌측 변경', RLC: 'RLC · 우측 변경' };
 const speedActions = {
   ABSTAIN: '가속·감속 보류',
   MAINTAIN_SPEED: '속도 유지',
@@ -44,7 +43,7 @@ function stroke(context, points, color, width = 1, pattern = []) {
   context.setLineDash([]);
 }
 
-function mount(root, { source, layout, anchor, reference, masks }) {
+function mount(root, { source, layout, timeline, anchor, reference, masks, groundMasks }) {
   const get = name => root.querySelector('[data-decision-' + name + ']');
   const video = get('video');
   const canvas = get('view');
@@ -54,7 +53,7 @@ function mount(root, { source, layout, anchor, reference, masks }) {
   const peek = get('peek');
   const stageList = get('stages');
   const horizons = get('horizons');
-  const actors = get('actors');
+  const vehicles = get('vehicles');
   const detail = get('detail');
   const progress = get('progress');
   const ar = get('ar');
@@ -64,13 +63,13 @@ function mount(root, { source, layout, anchor, reference, masks }) {
   firstSource.height = cachedSource.height = canvas.height = layout.height;
   const cachedCtx = cachedSource.getContext('2d');
   const mapCanvas = get('map');
-  const drawMap = createTopview(mapCanvas, [anchor]);
+  const drawMap = createTopview(mapCanvas, timeline, { integrated: true, groundMasks });
   const roiMask = masks.get(anchor.first);
   const corridor = reference.corridor;
   const corridorImage = corridor ? new Image() : null;
   const laneKeeping = reference.decision === 'LK';
-  const mapCount = anchor.topview.actors.filter(actor => actor.xy).length;
-  get('map-count').textContent = '유효 ' + mapCount + ' / ROI ' + anchor.actors.length + '대';
+  const mapCount = get('map-count');
+  const predictionStage = stages.findIndex(stage => stage.key === 'prediction');
   const sourceSeconds = reference.frame / layout.fps;
   const sourceDuration = sourceSeconds * 1000;
   const sourceTime = sourceSeconds.toFixed(2) + '초';
@@ -92,18 +91,37 @@ function mount(root, { source, layout, anchor, reference, masks }) {
   let frameRequest = null;
   let previousTick = null;
   let original = false;
+  let focused = null;
+  let lastMap = '';
+  let mapPoints = null;
+  const updateVehicles = createVehiclePicker(canvas, mapCanvas, vehicles, selectVehicle);
+
+  function renderMap(record, stage, time, selection = null) {
+    const key = [record.first, stage, time, selection, mapCanvas.clientWidth].join('/');
+    if (key !== lastMap) {
+      lastMap = key;
+      mapPoints = drawMap(record, stage, time, selection);
+      const projected = record.topview.actors.filter(actor => actor.xy).length;
+      mapCount.textContent = 'TKG 좌표 ' + projected + ' / ROI ' + record.actors.length + '대';
+    }
+    return mapPoints;
+  }
 
   function draw() {
     if (!ready) return;
     if (current === 0) {
       if (video.readyState >= 2 && !video.seeking) drawSourceFrame(video, canvas, ctx, layout);
+      renderMap(timeline[decoded], 'topview', horizon);
       return;
     }
     if (!anchorReady) return;
     const stage = stages[current];
+    const showAr = stage.key === 'ar';
+    const paired = focused !== null && (stage.future || showAr);
     ctx.drawImage(cachedSource, 0, 0);
     if (!original) {
-      if (stage.key === 'ar' && corridorImage?.complete && corridorImage.naturalWidth) {
+      if (paired) drawVerifiedLayers(canvas, ctx, anchor, 'dtgca', horizon, roiMask, [], focused);
+      if (showAr && corridorImage?.complete && corridorImage.naturalWidth) {
         ctx.drawImage(corridorImage, 0, 0, canvas.width, canvas.height);
         for (const [x, y, half] of corridor.arrows) {
           const w = half * canvas.width;
@@ -112,10 +130,12 @@ function mount(root, { source, layout, anchor, reference, masks }) {
           stroke(ctx, [[cx - w, cy + w * .22], [cx, cy - w * .27], [cx + w, cy + w * .22]], '#d8f8ff', 2);
         }
       }
-      drawVerifiedLayers(canvas, ctx, anchor, stage.road, horizon, roiMask, reference.evidence);
+      if (!paired || showAr) {
+        drawVerifiedLayers(canvas, ctx, anchor, stage.road, horizon, roiMask, reference.evidence, focused);
+      }
     }
-    const mapHorizon = stage.key === 'ar' ? predictionTimes.at(-1) : horizon;
-    drawMap(anchor, stage.map, mapHorizon);
+    const points = renderMap(anchor, paired ? 'dtgca' : stage.map, horizon, focused);
+    updateVehicles(anchor, points, focused);
     root.dataset.decisionFrame = String(reference.frame);
   }
 
@@ -146,11 +166,10 @@ function mount(root, { source, layout, anchor, reference, masks }) {
 
   function updateStage() {
     const stage = stages[current];
-    const future = stage.future;
-    const dual = current !== 0;
-    get('map-panel').hidden = !dual;
-    get('views').dataset.dual = String(dual);
+    const future = stage.future || stage.key === 'ar';
     root.dataset.stage = stage.key;
+    root.dataset.decisionFocus = focused ?? '';
+    if (current === 0) updateVehicles(null, null);
     root.dataset.activeHorizon = future ? String(horizon) : '';
     canvas.setAttribute('aria-label', 'PREVENTION · ' + (original ? '기준 원본 프레임' : stage.label) +
       (future ? ' · +' + horizon + '초' : ''));
@@ -160,16 +179,20 @@ function mount(root, { source, layout, anchor, reference, masks }) {
     peek.textContent = original ? 'VLS 적용 보기' : '같은 프레임의 원본';
     peek.setAttribute('aria-pressed', String(original));
     ar.hidden = original || stage.key !== 'ar';
-    actors.hidden = !future;
     horizons.hidden = !future;
+    get('forecast-key').hidden = !(stage.key === 'prediction' || stage.key === 'ar' || (stage.future && focused !== null));
     get('source').textContent = current === 0 ? 'PREVENTION 전방 영상' : 'PREVENTION · 기준 ' + sourceTime;
     get('position').textContent = current ? stage.label : '';
     const observed = lead ? '하늘색 실선은 동일 차로 선행차, 청록색은 주변 차량쌍입니다.' : '청록색은 주변 차량쌍입니다.';
     const advisory = laneKeeping ? '차선 경계와 전방 여유 확인을 조건으로 한 연구용 LK입니다.' : '이 프레임의 VLM은 Ego 판단을 보류했습니다.';
-    mapCanvas.setAttribute('aria-label', '같은 기준 프레임의 Top View · ' + stage.label +
+    mapCanvas.setAttribute('aria-label', 'Road View와 같은 프레임의 Top View · ' + stage.label +
       (future ? ' · +' + horizon + '초' : ''));
-    detail.textContent = original ? 'Top View와 같은 기준 프레임의 전방 원본입니다.' :
-      stage.key === 'ar' ? advisory : stage.key === 'observed' ? observed : stage.detail ?? '';
+    const selected = anchor.topview.actors[focused];
+    if (original) detail.textContent = 'Top View와 같은 기준 프레임의 전방 원본입니다.';
+    else if (stage.key === 'ar') detail.textContent = advisory;
+    else if (selected && !selected.forecast.length) detail.textContent = '선택 차량의 저장된 DTGCA 예측이 없습니다.';
+    else if (selected && stage.future) detail.textContent = '선택 차량의 DTGCA 궤적과 +' + horizon + '초 예측 엣지입니다.';
+    else detail.textContent = stage.key === 'observed' ? observed : stage.detail ?? '';
     detail.hidden = !detail.textContent;
     draw();
     updateReadout();
@@ -177,9 +200,26 @@ function mount(root, { source, layout, anchor, reference, masks }) {
 
   function show(index) {
     current = index;
+    if (current === 0) focused = null;
     original = false;
     elapsed = 0;
-    horizon = playback === 'playing' ? predictionTimes[0] : predictionTimes.at(-1);
+    horizon = playback === 'playing' && stages[current].future ? predictionTimes[0] : predictionTimes.at(-1);
+    updateStage();
+  }
+
+  function selectVehicle(index) {
+    if (current === 0 || !anchorReady || (index === null && focused === null)) return;
+    autoStart = false;
+    stop('ready');
+    focused = focused === index ? null : index;
+    const selected = anchor.topview.actors[focused];
+    if (selected) {
+      original = false;
+      if (selected.forecast.length && !stages[current].future && stages[current].key !== 'ar') {
+        show(predictionStage);
+        return;
+      }
+    }
     updateStage();
   }
 
@@ -292,18 +332,6 @@ function mount(root, { source, layout, anchor, reference, masks }) {
   }));
   stageList.append(...stageButtons);
   horizons.append(...timeButtons);
-  actors.replaceChildren(...anchor.topview.actors.map((actor, index) => {
-    const row = document.createElement('li');
-    const swatch = document.createElement('i');
-    const name = document.createElement('strong');
-    const move = document.createElement('span');
-    swatch.setAttribute('aria-hidden', 'true');
-    row.style.setProperty('--actor-color', actor.color);
-    name.textContent = actor.name;
-    move.textContent = maneuvers[anchor.actors[index].move] ?? '기동 결과 없음';
-    row.append(swatch, name, move);
-    return row;
-  }));
   get('action').textContent = laneKeeping ? 'LK · 조건부 차로 유지' : '판단 보류';
   get('speed').textContent = '속도 · ' + (speedActions[reference.longitudinal] ?? '판단 보류');
   ar.dataset.action = reference.decision;
@@ -331,6 +359,9 @@ function mount(root, { source, layout, anchor, reference, masks }) {
     ready = false;
     autoStart = false;
     canvas.hidden = true;
+    ar.hidden = true;
+    get('map-panel').hidden = true;
+    get('views').dataset.dual = 'false';
     loading.hidden = false;
     loading.textContent = message;
     play.disabled = true;
@@ -347,6 +378,8 @@ function mount(root, { source, layout, anchor, reference, masks }) {
     root.dataset.decisionFrame = '0';
     loading.hidden = true;
     canvas.hidden = false;
+    get('views').dataset.dual = 'true';
+    get('map-panel').hidden = false;
     play.disabled = false;
     stageButtons.forEach(item => { item.disabled = false; });
     if (useDecodedClock) {
@@ -367,6 +400,15 @@ function mount(root, { source, layout, anchor, reference, masks }) {
   });
   video.addEventListener('error', () => fail('PREVENTION 원본 영상을 열 수 없습니다.'));
   roiMask.addEventListener('load', draw, { once: true });
+  for (const [first, mask] of groundMasks) {
+    mask.addEventListener('load', () => {
+      const active = current === 0 ? timeline[decoded] : anchor;
+      if (active.first === first) {
+        lastMap = '';
+        draw();
+      }
+    }, { once: true });
+  }
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     if (!visible && playback === 'playing') stop('paused');

@@ -1,6 +1,6 @@
 import {
-  cameraStages as stages, createTopview, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
-} from './research-prevention.mjs?v=4';
+  cameraStages as stages, createTopview, createVehiclePicker, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
+} from './research-prevention.mjs?v=5';
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -50,8 +50,8 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
   let lastDecoded = null;
   let submitted = null;
   let focused = null;
-  let vehicleFrame = null;
   let mapPoints = null;
+  const updateVehicles = createVehiclePicker(canvas, mapCanvas, vehicleList, focusVehicle);
 
   const isPlaying = () => nativeClock ? !video.paused : stepping;
 
@@ -140,24 +140,7 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
     time.value = (frame / layout.fps).toFixed(1) + '초';
     root.dataset.compareFrame = String(frame);
     root.dataset.compareFocus = focused ?? '';
-    drawVehicleChoices(record);
-  }
-
-  function drawVehicleChoices(record) {
-    if (vehicleFrame !== record.first) {
-      vehicleFrame = record.first;
-      vehicleList.replaceChildren(...record.topview.actors.flatMap((actor, index) => {
-        if (!actor.xy) return [];
-        const control = button(actor.name + ' · ' + actor.xy[0].toFixed(1), () => focusVehicle(index));
-        control.style.setProperty('--vehicle-color', actor.color);
-        control.dataset.vehicle = String(index);
-        control.title = '전방 거리 ' + actor.xy[0].toFixed(1) + ' model-m';
-        return [control];
-      }));
-    }
-    for (const control of vehicleList.children) {
-      control.setAttribute('aria-pressed', String(Number(control.dataset.vehicle) === focused));
-    }
+    updateVehicles(record, mapPoints, focused);
   }
 
   function focusVehicle(index) {
@@ -171,48 +154,6 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
     updateStage();
     draw();
   }
-
-  function canvasPointer(event, target) {
-    const { left, top, width, height } = target.getBoundingClientRect();
-    return [(event.clientX - left) / width, (event.clientY - top) / height];
-  }
-
-  canvas.addEventListener('click', event => {
-    if (lastDecoded === null) return;
-    const [x, y] = canvasPointer(event, canvas);
-    const record = timeline[lastDecoded];
-    let target = null;
-    let area = Infinity;
-    for (const [index, actor] of record.actors.entries()) {
-      if (!actor.box || !record.topview.actors[index].xy) continue;
-      const [left, top, right, bottom] = actor.box;
-      const size = (right - left) * (bottom - top);
-      if (x >= left && x <= right && y >= top && y <= bottom && size < area) {
-        target = index;
-        area = size;
-      }
-    }
-    focusVehicle(target);
-  });
-
-  mapCanvas.addEventListener('click', event => {
-    if (!mapPoints) return;
-    const [x, y] = canvasPointer(event, mapCanvas);
-    let distance = 14;
-    let target = null;
-    for (const points of [mapPoints.positions, mapPoints.futurePositions]) {
-      for (const [index, point] of points.entries()) {
-        if (!point) continue;
-        const offset = Math.hypot((point[0] / mapCanvas.width - x) * mapCanvas.clientWidth,
-          (point[1] / mapCanvas.height - y) * mapCanvas.clientHeight);
-        if (offset < distance) {
-          target = index;
-          distance = offset;
-        }
-      }
-    }
-    focusVehicle(target);
-  });
 
   function acceptFrame(frame) {
     if (!ready || video.readyState < 2 || video.seeking || (submitted !== null && frame !== submitted)) return;
