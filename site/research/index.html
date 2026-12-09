@@ -1,200 +1,238 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="PREVENTION 전방 RGB, 시공간 교통 그래프, 미래 차량 예측 및 근거 평가를 연결하는 VLS 연구의 범위입니다."><title>Research — VLS</title><link rel="icon" href="/VLS/assets/favicon.png" type="image/png"><link rel="stylesheet" href="/VLS/assets/site.css"><link rel="stylesheet" href="/VLS/assets/research-replay.css?v=15"><script type="module" src="/VLS/assets/site.js?v=4"></script><script type="module" src="/VLS/assets/research-replay.mjs?v=11"></script><script type="module" src="/VLS/assets/research-compare.mjs?v=11"></script><script type="module" src="/VLS/assets/research-decision.mjs?v=13"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="PREVENTION 전방 RGB, 시공간 교통 그래프, 미래 차량 예측 및 근거 평가를 연결하는 VLS 연구의 범위입니다."><title>Research — VLS</title><link rel="icon" href="/VLS/assets/favicon.png" type="image/png"><link rel="stylesheet" href="/VLS/assets/site.css"><link rel="stylesheet" href="/VLS/assets/research-replay.css?v=16"><script type="module" src="/VLS/assets/site.js?v=4"></script><script type="module" src="/VLS/assets/research-replay.mjs?v=11"></script><script type="module" src="/VLS/assets/research-compare.mjs?v=12"></script><script type="module" src="/VLS/assets/research-decision.mjs?v=13"></script></head>
 <body class="page-research"><a class="skip" href="#main">본문으로 이동</a><header class="site-header"><div class="shell site-bar"><a class="wordmark" href="/VLS/" aria-label="VLS 홈"><span class="wordmark-sign" aria-hidden="true"></span>VLS</a><nav class="site-nav" aria-label="주요 페이지" lang="en"><a href="/VLS/">Overview</a><a href="/VLS/technology/">Technology</a><a href="/VLS/experience/">Experience</a><a href="/VLS/research/" aria-current="page">Research</a></nav></div></header>
 <main id="main" class="research-main">
-  <div class="shell research-lead">
-    <h1 lang="en">Research</h1>
-    <nav class="research-page-links" aria-label="Research 바로가기">
-      <a href="#prevention-compare">영상 비교</a>
-      <a href="#representation">방법론 시연</a>
-      <a href="#dataset">연구 요약</a>
-    </nav>
+  <div class="research-index">
+    <div class="shell research-lead">
+      <h1 lang="en">Research</h1>
+      <nav class="research-page-links" aria-label="Research 목차">
+        <a href="#actual-video">실제 영상</a>
+        <a href="#representation">VLS 방법론</a>
+        <a href="#dataset">데이터·평가</a>
+      </nav>
+    </div>
   </div>
-  <section class="shell research-block research-decision" id="roi-to-ego" data-research-decision aria-labelledby="decision-demo-heading">
-    <h2 class="research-block-title" id="decision-demo-heading">원본 영상에서 Ego AR까지</h2>
-    <div class="research-player research-views research-comparison-layout" data-decision-views>
-      <figure class="research-comparison-road research-replay-figure" aria-labelledby="decision-road-heading">
-        <h3 class="research-view-label" id="decision-road-heading" lang="en">Road View</h3>
-        <div class="research-decision-screen" data-decision-screen>
-          <video data-decision-video muted playsinline preload="auto" tabindex="-1" aria-hidden="true"></video>
-          <canvas data-decision-view width="832" height="260" role="img" aria-label="PREVENTION 원본 영상" hidden></canvas>
-          <p data-decision-loading role="status">PREVENTION 원본 영상을 불러오는 중입니다.</p>
-          <div class="research-decision-ar" data-decision-ar hidden>
-            <span>Ego · VLM 연구용 판단</span>
-            <strong data-decision-action></strong>
-            <span data-decision-speed></span>
-          </div>
-        </div>
-        <div class="research-decision-controls research-view-transport">
-          <button type="button" data-decision-play aria-pressed="false" disabled>전체 시연 재생</button>
-          <div class="research-decision-progress">
-            <span data-decision-position></span>
-            <progress data-decision-progress max="100" value="0" aria-label="전체 시연 재생 진행률"></progress>
-          </div>
-        </div>
-        <div class="research-depth-scale research-road-depth" data-decision-depth-scale hidden></div>
-        <figcaption class="research-player-context"><p data-decision-detail hidden></p><span data-decision-source>PREVENTION 전방 영상</span></figcaption>
-      </figure>
-      <figure class="research-comparison-map" aria-labelledby="decision-top-heading" data-decision-map-panel hidden>
-        <h3 class="research-view-label" id="decision-top-heading" lang="en">Top View</h3>
-        <canvas class="research-map-screen" data-decision-map width="450" height="620" role="img" aria-label="같은 기준 프레임의 Top View"></canvas>
-        <figcaption class="research-map-caption">
-          <p class="research-view-status" data-decision-map-count></p>
-          <ul class="research-compare-legend" aria-label="Top View 범례">
-            <li data-decision-roi-key><i class="research-compare-swatch" style="--swatch: #59d9ad" aria-hidden="true"></i>도로 ROI 복원 영역</li>
-            <li><i class="research-compare-swatch" data-shape="line" style="--swatch: #f2d88e" aria-hidden="true"></i>Ego 차로 경계</li>
-            <li data-decision-trajectory-key hidden><i class="research-compare-swatch" data-shape="line" style="--swatch: #f3bf82" aria-hidden="true"></i>DTGCA 궤적 (차량 색)</li>
-            <li data-decision-forecast-key hidden><i class="research-compare-swatch" data-shape="dash" style="--swatch: #d6b6ff" aria-hidden="true"></i>예측 엣지</li>
-          </ul>
-          <p class="research-projection-note" data-decision-map-geometry hidden></p>
-          <p class="research-projection-note" data-decision-edge-summary hidden></p>
-          <div class="research-compare-vehicles" role="group" aria-label="두 화면에서 같은 차량 선택" data-decision-vehicles hidden></div>
-        </figcaption>
-      </figure>
-      <div class="research-player-controls">
-        <div class="research-compare-stages" data-decision-stages role="group" aria-label="Ego 판단까지의 연구 단계"></div>
-        <div class="research-decision-options">
-          <button type="button" data-decision-peek aria-pressed="false" hidden>같은 프레임의 원본</button>
-          <button type="button" class="research-depth-toggle" data-decision-depth aria-pressed="false" disabled>깊이 색상</button>
-          <div class="research-decision-horizons" data-decision-horizons role="group" aria-label="미래 시점" hidden></div>
-        </div>
-      </div>
-    </div>
-  </section>
-  <section class="shell research-block research-replay research-compare" id="prevention-compare" data-prevention-compare aria-labelledby="comparison-heading" hidden>
-    <h2 class="research-block-title" id="comparison-heading">실제 PREVENTION 영상 비교</h2>
-    <div class="research-player research-views research-comparison-layout" data-compare-views>
-      <figure class="research-comparison-road research-replay-figure" aria-labelledby="compare-road-heading">
-        <h3 class="research-view-label" id="compare-road-heading" lang="en">Road View</h3>
-        <div class="research-compare-screen">
-          <video data-compare-video muted loop playsinline preload="auto" tabindex="-1" aria-hidden="true"></video>
-          <canvas data-compare-canvas width="832" height="260" role="img" aria-label="동일 시각의 PREVENTION 장면"></canvas>
-          <p data-compare-loading role="status">비교 영상을 불러오는 중입니다.</p>
-        </div>
-        <div class="research-replay-controls research-view-transport">
-          <button type="button" data-compare-play disabled>영상 재생</button>
-          <label class="research-replay-seek"><span>시각</span><input data-compare-time type="range" min="0" max="0" value="0" disabled></label>
-          <output data-compare-time-label aria-live="off">0.0초</output>
-        </div>
-        <div class="research-depth-scale research-road-depth" data-compare-depth-scale hidden></div>
-        <figcaption class="research-player-context"><p data-compare-description></p><div class="research-view-meta"><span data-compare-road-label></span><a class="text-link" href="https://prevention-dataset.uah.es/">PREVENTION · 비식별 편집</a></div></figcaption>
-      </figure>
-      <figure class="research-comparison-map" aria-labelledby="compare-top-heading" data-compare-map-panel hidden>
-        <h3 class="research-view-label" id="compare-top-heading" lang="en">Top View</h3>
-        <canvas class="research-map-screen" data-compare-map width="450" height="620" role="img" aria-label="동일 시각의 PREVENTION Top View"></canvas>
-        <figcaption class="research-map-caption">
-          <p class="research-view-status" data-compare-map-count></p>
-          <p class="research-projection-note" data-compare-edge-summary hidden></p>
-          <div class="research-compare-vehicles" role="group" aria-label="두 화면에서 같은 차량 선택" data-compare-vehicles></div>
-        </figcaption>
-      </figure>
-      <div class="research-player-controls">
-        <div class="research-compare-toolbar">
-          <button class="research-compare-auto" type="button" data-compare-auto aria-pressed="true">단계 자동 전환</button>
-          <button type="button" class="research-depth-toggle" data-compare-depth aria-pressed="false" disabled>깊이 색상</button>
-          <button class="research-compare-switch" type="button" role="switch" aria-label="원본 영상 보기" aria-checked="false" data-compare-switch disabled>
-            <span aria-hidden="true">분석 표시</span><span class="research-compare-switch-track" aria-hidden="true"></span><span aria-hidden="true">원본</span>
-          </button>
-        </div>
-        <div class="research-compare-stages" role="group" aria-label="실제 비교의 방법론 단계" data-compare-stages></div>
-        <div class="research-decision-horizons" role="group" aria-label="DTGCA 예측 시점" data-compare-horizons hidden></div>
-        <div class="research-compare-readout" data-compare-readout hidden>
-          <ul class="research-compare-legend" data-compare-legend aria-label="영상 표시 범례" hidden></ul>
-          <span class="research-compare-roi-count" data-compare-roi-count hidden></span>
-        </div>
-      </div>
-    </div>
-  </section>
-  <section class="shell research-block" id="representation" aria-labelledby="representation-heading">
-    <h2 class="research-block-title" id="representation-heading">VLS 방법론 시연</h2>
-    <div class="research-player research-replay research-views research-comparison-layout" data-research-replay>
-      <figure class="research-comparison-road research-replay-figure" aria-labelledby="replay-road-heading">
-        <h3 class="research-view-label" id="replay-road-heading" lang="en">Road View</h3>
-        <div class="research-replay-screen">
-          <img data-replay-poster src="/VLS/assets/flow-perceive.webp" alt="전방 교통을 관측하는 VLS 자체 제작 시연" width="1280" height="720" loading="lazy">
-          <canvas data-replay-road width="1280" height="540" role="img" aria-label="설명용 교통 장면" hidden></canvas>
-          <div class="research-decision-ar research-maneuver-ar" data-replay-ar hidden>
-            <div class="research-maneuver-meta">
-              <span data-replay-ar-mode>Ego · 장면 판단</span>
-              <span class="research-maneuver-status" data-replay-ar-status hidden></span>
+  <section class="shell research-chapter" id="actual-video" aria-labelledby="actual-video-heading">
+    <header class="research-chapter-head">
+      <h2 class="research-block-title" id="actual-video-heading">실제 PREVENTION 영상</h2>
+      <a class="text-link research-comparison-link" href="#prevention-compare">레이어 비교</a>
+    </header>
+    <section class="research-demo research-decision" id="roi-to-ego" data-research-decision aria-labelledby="decision-demo-heading">
+      <header class="research-demo-head">
+        <h3 id="decision-demo-heading">원본 영상에서 Ego AR까지</h3>
+        <p>차로 유지 사례</p>
+      </header>
+      <div class="research-player research-views research-comparison-layout" data-decision-views>
+        <figure class="research-comparison-road research-replay-figure" aria-labelledby="decision-road-heading">
+          <h4 class="research-view-label" id="decision-road-heading" lang="en">Road View</h4>
+          <div class="research-decision-screen" data-decision-screen>
+            <video data-decision-video muted playsinline preload="auto" tabindex="-1" aria-hidden="true"></video>
+            <canvas data-decision-view width="832" height="260" role="img" aria-label="PREVENTION 원본 영상" hidden></canvas>
+            <p data-decision-loading role="status">PREVENTION 원본 영상을 불러오는 중입니다.</p>
+            <div class="research-decision-ar" data-decision-ar hidden>
+              <span>Ego · VLM 연구용 판단</span>
+              <strong data-decision-action></strong>
+              <span data-decision-speed></span>
             </div>
-            <div class="research-maneuver-cue">
-              <span data-replay-ar-arrow aria-hidden="true"></span>
-              <strong data-replay-action></strong>
+          </div>
+          <div class="research-decision-controls research-view-transport">
+            <button type="button" data-decision-play aria-pressed="false" disabled>전체 시연 재생</button>
+            <div class="research-decision-progress">
+              <span data-decision-position></span>
+              <progress data-decision-progress max="100" value="0" aria-label="전체 시연 재생 진행률"></progress>
+            </div>
+          </div>
+          <div class="research-depth-scale research-road-depth" data-decision-depth-scale hidden></div>
+          <figcaption class="research-player-context"><p data-decision-detail hidden></p><span data-decision-source>PREVENTION 전방 영상</span></figcaption>
+        </figure>
+        <figure class="research-comparison-map" aria-labelledby="decision-top-heading" data-decision-map-panel hidden>
+          <h4 class="research-view-label" id="decision-top-heading" lang="en">Top View</h4>
+          <canvas class="research-map-screen" data-decision-map width="450" height="620" role="img" aria-label="같은 기준 프레임의 Top View"></canvas>
+          <figcaption class="research-map-caption">
+            <p class="research-view-status" data-decision-map-count></p>
+            <ul class="research-compare-legend" aria-label="Top View 범례">
+              <li data-decision-roi-key><i class="research-compare-swatch" style="--swatch: #59d9ad" aria-hidden="true"></i>도로 ROI 복원 영역</li>
+              <li><i class="research-compare-swatch" data-shape="line" style="--swatch: #f2d88e" aria-hidden="true"></i>Ego 차로 경계</li>
+              <li data-decision-trajectory-key hidden><i class="research-compare-swatch" data-shape="line" style="--swatch: #f3bf82" aria-hidden="true"></i>DTGCA 궤적 (차량 색)</li>
+              <li data-decision-forecast-key hidden><i class="research-compare-swatch" data-shape="dash" style="--swatch: #d6b6ff" aria-hidden="true"></i>예측 엣지</li>
+            </ul>
+            <p class="research-projection-note" data-decision-map-geometry hidden></p>
+            <p class="research-projection-note" data-decision-edge-summary hidden></p>
+            <div class="research-compare-vehicles" role="group" aria-label="두 화면에서 같은 차량 선택" data-decision-vehicles hidden></div>
+          </figcaption>
+        </figure>
+        <div class="research-player-controls">
+          <div class="research-compare-stages" data-decision-stages role="group" aria-label="Ego 판단까지의 연구 단계"></div>
+          <div class="research-decision-options">
+            <button type="button" data-decision-peek aria-pressed="false" hidden>같은 프레임의 원본</button>
+            <button type="button" class="research-depth-toggle" data-decision-depth aria-pressed="false" disabled>깊이 색상</button>
+            <div class="research-decision-horizons" data-decision-horizons role="group" aria-label="미래 시점" hidden></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <details class="research-detail research-layer-comparison">
+      <summary>원본·분석 레이어 비교</summary>
+      <section class="research-demo research-replay research-compare" id="prevention-compare" data-prevention-compare aria-labelledby="comparison-heading">
+        <header class="research-demo-head">
+          <h3 id="comparison-heading">차량 간격 변화 사례</h3>
+          <p>같은 프레임의 원본과 ROI·깊이·DTGCA를 비교합니다.</p>
+        </header>
+        <div class="research-player research-views research-comparison-layout" data-compare-views>
+          <figure class="research-comparison-road research-replay-figure" aria-labelledby="compare-road-heading">
+            <h4 class="research-view-label" id="compare-road-heading" lang="en">Road View</h4>
+            <div class="research-compare-screen">
+              <video data-compare-video muted loop playsinline preload="auto" tabindex="-1" aria-hidden="true"></video>
+              <canvas data-compare-canvas width="832" height="260" role="img" aria-label="동일 시각의 PREVENTION 장면"></canvas>
+              <p data-compare-loading role="status">비교 영상을 불러오는 중입니다.</p>
+            </div>
+            <div class="research-replay-controls research-view-transport">
+              <button type="button" data-compare-play disabled>영상 재생</button>
+              <label class="research-replay-seek"><span>시각</span><input data-compare-time type="range" min="0" max="0" value="0" disabled></label>
+              <output data-compare-time-label aria-live="off">0.0초</output>
+            </div>
+            <div class="research-depth-scale research-road-depth" data-compare-depth-scale hidden></div>
+            <figcaption class="research-player-context"><p data-compare-description></p><div class="research-view-meta"><span data-compare-road-label></span><a class="text-link" href="https://prevention-dataset.uah.es/">PREVENTION · 비식별 편집</a></div></figcaption>
+          </figure>
+          <figure class="research-comparison-map" aria-labelledby="compare-top-heading" data-compare-map-panel hidden>
+            <h4 class="research-view-label" id="compare-top-heading" lang="en">Top View</h4>
+            <canvas class="research-map-screen" data-compare-map width="450" height="620" role="img" aria-label="동일 시각의 PREVENTION Top View"></canvas>
+            <figcaption class="research-map-caption">
+              <p class="research-view-status" data-compare-map-count></p>
+              <p class="research-projection-note" data-compare-edge-summary hidden></p>
+              <div class="research-compare-vehicles" role="group" aria-label="두 화면에서 같은 차량 선택" data-compare-vehicles></div>
+            </figcaption>
+          </figure>
+          <div class="research-player-controls">
+            <div class="research-compare-toolbar">
+              <button class="research-compare-auto" type="button" data-compare-auto aria-pressed="true">단계 자동 전환</button>
+              <button type="button" class="research-depth-toggle" data-compare-depth aria-pressed="false" disabled>깊이 색상</button>
+              <button class="research-compare-switch" type="button" role="switch" aria-label="원본 영상 보기" aria-checked="false" data-compare-switch disabled>
+                <span aria-hidden="true">분석 표시</span><span class="research-compare-switch-track" aria-hidden="true"></span><span aria-hidden="true">원본</span>
+              </button>
+            </div>
+            <div class="research-compare-stages" role="group" aria-label="실제 비교의 방법론 단계" data-compare-stages></div>
+            <div class="research-decision-horizons" role="group" aria-label="DTGCA 예측 시점" data-compare-horizons hidden></div>
+            <div class="research-compare-readout" data-compare-readout hidden>
+              <ul class="research-compare-legend" data-compare-legend aria-label="영상 표시 범례" hidden></ul>
+              <span class="research-compare-roi-count" data-compare-roi-count hidden></span>
             </div>
           </div>
         </div>
-        <div class="research-replay-controls research-view-transport" data-replay-controls hidden>
-          <button type="button" data-replay-play>전체 흐름 재생</button>
-          <label class="research-replay-seek">
-            <span>시각</span>
-            <input data-replay-time type="range" min="0" max="1" step="0.01" value="0">
-          </label>
-          <output data-replay-time-label aria-live="off">0.0초</output>
-        </div>
-        <div class="research-depth-scale research-road-depth" data-replay-depth-scale hidden></div>
-        <figcaption class="research-player-context"><p data-replay-description hidden></p><span>설명용 시연 · 사전 구성</span></figcaption>
-      </figure>
-      <figure class="research-comparison-map" aria-labelledby="replay-top-heading" data-replay-map-panel hidden>
-        <h3 class="research-view-label" id="replay-top-heading" lang="en">Top View</h3>
-        <canvas class="research-map-screen" data-replay-map width="450" height="620" role="img" aria-label="설명용 시연 · Top View"></canvas>
-        <figcaption class="research-map-caption">
-          <ul class="research-compare-legend" aria-label="Top View 범례">
-            <li><i class="research-compare-swatch" data-shape="line" style="--swatch: #8df4c6" aria-hidden="true"></i>도로 ROI</li>
-            <li><i class="research-compare-swatch" data-shape="line" style="--swatch: #f2d88e" aria-hidden="true"></i>Ego 차로 경계</li>
-            <li data-replay-forecast-key hidden><i class="research-compare-swatch" data-shape="dash" style="--swatch: #c6a5ee" aria-hidden="true"></i>예측 엣지</li>
-          </ul>
-          <div class="research-compare-vehicles" role="group" aria-label="두 화면에서 같은 차량 선택" data-replay-vehicles hidden></div>
-        </figcaption>
-      </figure>
-      <div class="research-player-controls">
-        <ul class="research-decision-actors" data-replay-moves aria-label="설명용 주변 차량의 5초 후 기동" hidden></ul>
-        <div class="research-replay-ar-options" data-replay-ar-options role="group" aria-label="Ego AR 방향" hidden></div>
-        <div class="research-replay-scenes" data-replay-scenes role="group" aria-label="시연 장면" hidden></div>
-        <div class="research-replay-steps" data-replay-steps aria-label="VLS 방법론 단계" hidden></div>
-        <div class="research-decision-horizons" data-replay-horizons role="group" aria-label="설명용 예측 시점" hidden></div>
-        <ul class="research-replay-legend" data-replay-legend aria-label="표시 범례" hidden></ul>
-        <details class="research-replay-details" data-replay-details hidden>
-          <summary>시연 값 보기</summary>
-          <dl data-replay-record></dl>
-          <div class="research-replay-plots" data-replay-plots hidden>
-            <canvas data-replay-gap width="480" height="260" role="img" aria-label="주변 차량쌍의 관측 구간과 미래 구간 간격 변화"></canvas>
-          </div>
-        </details>
+      </section>
+    </details>
+    <details class="research-detail">
+      <summary>영상 표시 기준</summary>
+      <div class="research-detail-body">
+        <p>깊이 색상은 도로 평면과 ROI 안 차량의 전방 거리를 표시합니다. 전방 거리와 Top View의 차량 간격은 model-m 단위입니다.</p>
+        <p>Road View에 저장 투영점이 없는 예측 위치는 같은 프레임의 도로 평면에 재투영합니다.</p>
       </div>
-    </div>
+    </details>
   </section>
-  <section class="paper-section research-overview" id="dataset" aria-labelledby="dataset-heading">
+  <section class="shell research-chapter" id="representation" aria-labelledby="representation-heading">
+    <header class="research-chapter-head">
+      <h2 class="research-block-title" id="representation-heading">VLS 방법론</h2>
+    </header>
+    <ol class="research-framework-flow" aria-label="VLS 처리 순서" role="list">
+      <li><strong>전방 인식과 공간</strong><span>의미 분할 · ROI · 차로 · 깊이</span></li>
+      <li><strong>관측과 예측</strong><span>관측 TKG · DTGCA · 예측 TKG</span></li>
+      <li><strong>해석과 대응</strong><span>VLM · Ego AR</span></li>
+    </ol>
+    <section class="research-demo" aria-labelledby="method-demo-heading">
+      <header class="research-demo-head">
+        <h3 id="method-demo-heading">단계별 방법론 시연</h3>
+        <p>자체 제작 교통 장면</p>
+      </header>
+      <div class="research-player research-replay research-views research-comparison-layout" data-research-replay>
+        <figure class="research-comparison-road research-replay-figure" aria-labelledby="replay-road-heading">
+          <h4 class="research-view-label" id="replay-road-heading" lang="en">Road View</h4>
+          <div class="research-replay-screen">
+            <img data-replay-poster src="/VLS/assets/flow-perceive.webp" alt="전방 교통을 관측하는 VLS 자체 제작 시연" width="1280" height="720" loading="lazy">
+            <canvas data-replay-road width="1280" height="540" role="img" aria-label="설명용 교통 장면" hidden></canvas>
+            <div class="research-decision-ar research-maneuver-ar" data-replay-ar hidden>
+              <div class="research-maneuver-meta">
+                <span data-replay-ar-mode>Ego · 장면 판단</span>
+                <span class="research-maneuver-status" data-replay-ar-status hidden></span>
+              </div>
+              <div class="research-maneuver-cue">
+                <span data-replay-ar-arrow aria-hidden="true"></span>
+                <strong data-replay-action></strong>
+              </div>
+            </div>
+          </div>
+          <div class="research-replay-controls research-view-transport" data-replay-controls hidden>
+            <button type="button" data-replay-play>전체 흐름 재생</button>
+            <label class="research-replay-seek">
+              <span>시각</span>
+              <input data-replay-time type="range" min="0" max="1" step="0.01" value="0">
+            </label>
+            <output data-replay-time-label aria-live="off">0.0초</output>
+          </div>
+          <div class="research-depth-scale research-road-depth" data-replay-depth-scale hidden></div>
+          <figcaption class="research-player-context"><p data-replay-description hidden></p><span>설명용 시연 · 사전 구성</span></figcaption>
+        </figure>
+        <figure class="research-comparison-map" aria-labelledby="replay-top-heading" data-replay-map-panel hidden>
+          <h4 class="research-view-label" id="replay-top-heading" lang="en">Top View</h4>
+          <canvas class="research-map-screen" data-replay-map width="450" height="620" role="img" aria-label="설명용 시연 · Top View"></canvas>
+          <figcaption class="research-map-caption">
+            <ul class="research-compare-legend" aria-label="Top View 범례">
+              <li><i class="research-compare-swatch" data-shape="line" style="--swatch: #8df4c6" aria-hidden="true"></i>도로 ROI</li>
+              <li><i class="research-compare-swatch" data-shape="line" style="--swatch: #f2d88e" aria-hidden="true"></i>Ego 차로 경계</li>
+              <li data-replay-forecast-key hidden><i class="research-compare-swatch" data-shape="dash" style="--swatch: #c6a5ee" aria-hidden="true"></i>예측 엣지</li>
+            </ul>
+            <div class="research-compare-vehicles" role="group" aria-label="두 화면에서 같은 차량 선택" data-replay-vehicles hidden></div>
+          </figcaption>
+        </figure>
+        <div class="research-player-controls">
+          <ul class="research-decision-actors" data-replay-moves aria-label="설명용 주변 차량의 5초 후 기동" hidden></ul>
+          <div class="research-replay-ar-options" data-replay-ar-options role="group" aria-label="Ego AR 방향" hidden></div>
+          <div class="research-replay-scenes" data-replay-scenes role="group" aria-label="시연 장면" hidden></div>
+          <div class="research-replay-steps" data-replay-steps aria-label="VLS 방법론 단계" hidden></div>
+          <div class="research-decision-horizons" data-replay-horizons role="group" aria-label="설명용 예측 시점" hidden></div>
+          <ul class="research-replay-legend" data-replay-legend aria-label="표시 범례" hidden></ul>
+          <details class="research-replay-details" data-replay-details hidden>
+            <summary>시연 값 보기</summary>
+            <dl data-replay-record></dl>
+            <div class="research-replay-plots" data-replay-plots hidden>
+              <canvas data-replay-gap width="480" height="260" role="img" aria-label="주변 차량쌍의 관측 구간과 미래 구간 간격 변화"></canvas>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+    <details class="research-detail research-method-detail">
+      <summary>방법론 상세와 설명 이미지</summary>
+      <div class="research-detail-body research-detail-grid">
+        <div>
+          <h3>DTGCA와 VLM</h3>
+          <p>DTGCA는 20개 시점의 관측 특징으로 궤적과 기동을 예측합니다. VLM은 전방 RGB 최대 10장과 관측·예측 TKG를 함께 해석합니다.</p>
+        </div>
+        <figure class="research-reference-image">
+          <img src="/VLS/assets/flow-explain.webp" alt="VLS 자체 제작 전방 화면과 관측·예측 그래프" width="1280" height="720" loading="lazy">
+          <figcaption>자체 제작 장면의 판단 근거 시각화</figcaption>
+        </figure>
+      </div>
+    </details>
+  </section>
+  <section class="paper-section research-chapter research-overview" id="dataset" aria-labelledby="dataset-heading">
     <div class="shell">
-      <h2 class="research-block-title" id="dataset-heading">연구 요약</h2>
+      <h2 class="research-block-title" id="dataset-heading">데이터·평가</h2>
       <div class="research-summary">
         <div><h3>데이터</h3><p>PREVENTION 전방 RGB의 과거 2초를 관측해 미래 5초를 예측합니다.</p></div>
         <div><h3 id="evaluation-heading">평가</h3><p>궤적·기동과 차로 경계 통과 시점, 판단 근거의 일치성을 평가합니다.</p></div>
         <div><h3 id="limitations-heading">적용 범위</h3><p>연구용 Ego 주행 제안입니다. 전방 영상으로 근거를 확인하기 어려울 때는 판단을 보류합니다.</p></div>
       </div>
       <details class="research-detail">
-        <summary>연구 방법·평가 기준</summary>
-        <div class="research-detail-body research-detail-grid">
-          <div>
-            <h3>관측과 예측</h3>
-            <p>DTGCA는 20개 시점의 관측 특징으로 궤적과 기동을 예측합니다. VLM은 전방 RGB 최대 10장과 관측·예측 TKG를 함께 해석합니다.</p>
-            <p>실제 영상의 색상은 도로 평면과 ROI 차량의 전방 거리를 나타냅니다. Road View에 저장 투영점이 없는 예측 위치는 같은 프레임의 도로 평면에 재투영합니다. 전방 거리와 Top View의 차량 간격은 <b>model-m</b>을 사용합니다.</p>
-            <figure class="research-reference-image">
-              <img src="/VLS/assets/flow-explain.webp" alt="VLS 자체 제작 전방 화면과 관측·예측 그래프" width="1280" height="720" loading="lazy">
-              <figcaption>VLS 자체 제작 시각화</figcaption>
-            </figure>
-          </div>
-          <div>
-            <h3>평가 기준</h3>
-            <dl>
-              <div><dt>궤적</dt><dd>같은 미래 시점의 예측 위치와 참조 위치를 비교합니다.</dd></div>
-              <div><dt>기동</dt><dd>차로 유지와 좌·우 변경을 분류하고 방향별 재현율을 봅니다.</dd></div>
-              <div><dt>경계 통과</dt><dd>사건 정의와 기준 시각을 맞춰 통과 시점을 비교합니다.</dd></div>
-              <div><dt>판단 근거</dt><dd>차량과 인용 근거의 존재 여부, 종·횡방향 판단과 보류 조건의 일치를 확인합니다.</dd></div>
-            </dl>
-            <p>전방 영상으로 속도나 후측방 여유를 확인하기 어려울 수 있습니다. 시연에서는 저장 근거와 화면 표시의 일치를 확인합니다.</p>
-          </div>
+        <summary>평가 기준과 한계</summary>
+        <div class="research-detail-body">
+          <dl>
+            <div><dt>궤적</dt><dd>같은 미래 시점의 예측 위치와 참조 위치를 비교합니다.</dd></div>
+            <div><dt>기동</dt><dd>차로 유지와 좌·우 변경을 분류하고 방향별 재현율을 봅니다.</dd></div>
+            <div><dt>경계 통과</dt><dd>사건 정의와 기준 시각을 맞춰 통과 시점을 비교합니다.</dd></div>
+            <div><dt>판단 근거</dt><dd>차량과 인용 근거의 존재 여부, 종·횡방향 판단과 보류 조건의 일치를 확인합니다.</dd></div>
+          </dl>
+          <p>전방 영상으로 속도나 후측방 여유를 확인하기 어려울 수 있습니다. 시연에서는 저장 근거와 화면 표시의 일치를 확인합니다.</p>
         </div>
       </details>
       <details class="research-detail">

@@ -359,7 +359,6 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
     }, { once: true });
   }
 
-  root.hidden = false;
   root.dataset.compareScene = scene.id;
   updateStage();
   updatePlayback();
@@ -377,12 +376,20 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
     playWhenVisible();
   }, { threshold: .12 });
   observer.observe(views);
-  if (location.hash === '#prevention-compare') root.scrollIntoView();
   video.src = source;
 }
 
 const comparison = document.querySelector('[data-prevention-compare]');
-if (comparison) loadPreventionReplay('prevention-gap-change').then(replay => mount(comparison, replay)).catch(() => {
-  comparison.hidden = false;
-  comparison.querySelector('[data-compare-loading]').textContent = '영상과 일치하는 PREVENTION 분석 자료를 불러오지 못했습니다.';
-});
+if (comparison) {
+  const disclosure = comparison.closest('details');
+  function revealLinkedComparison() {
+    if (location.hash !== '#prevention-compare' || !disclosure || disclosure.open) return;
+    disclosure.open = true;
+    comparison.scrollIntoView();
+  }
+  addEventListener('hashchange', revealLinkedComparison);
+  revealLinkedComparison();
+  loadPreventionReplay('prevention-gap-change').then(replay => mount(comparison, replay)).catch(() => {
+    comparison.querySelector('[data-compare-loading]').textContent = '영상과 일치하는 PREVENTION 분석 자료를 불러오지 못했습니다.';
+  });
+}
