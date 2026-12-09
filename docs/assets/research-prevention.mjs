@@ -20,7 +20,7 @@ export const cameraStages = [
     legend: [...roadLegend, roiContact], showRoiCount: true },
   { key: 'distance', name: '차량 깊이', detail: 'ROI 차량의 윤곽과 거리 표식에 현재 전방 거리 색을 표시합니다.',
     legend: roadLegend },
-  { key: 'topview', name: 'Top View', detail: 'Road View의 ROI 차량과 Ego 차로 경계를 같은 좌표계로 맞춥니다.',
+  { key: 'topview', name: '좌표 투영', detail: 'Road View의 ROI 차량과 Ego 차로 경계를 같은 좌표계로 맞춥니다.',
     legend: [...roadLegend, roiContact] },
   { key: 'observed', name: '관측 TKG', detail: '같은 프레임의 Ego 기준점과 차량 하단 접점을 연결합니다.',
     legend: [...roadLegend, ...edgeLegend] },

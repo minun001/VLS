@@ -1,13 +1,13 @@
 import {
   cameraStages, createTopview, createVehiclePicker, describePredictionEdges, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
-} from './research-prevention.mjs?v=8';
+} from './research-prevention.mjs?v=9';
 import { createDepthReadout, fillDepthScale } from './research-depth.mjs?v=3';
 
 const stages = [
   { key: 'source', label: '원본 영상' },
   { key: 'roi', label: '도로 ROI', duration: 2200, road: 'roi', map: 'roi', detail: cameraStages[0].detail },
   { key: 'distance', label: '차량 깊이', duration: 2000, road: 'distance', map: 'topview', detail: cameraStages[1].detail },
-  { key: 'topview', label: 'Top View', duration: 2100, road: 'roi', map: 'topview', detail: '두 화면에서 같은 색은 같은 차량입니다. 차량을 선택하면 연결된 결과를 볼 수 있습니다.' },
+  { key: 'topview', label: '좌표 투영', duration: 2100, road: 'roi', map: 'topview', detail: '두 화면에서 같은 색은 같은 차량입니다. 차량을 선택하면 연결된 결과를 볼 수 있습니다.' },
   { key: 'observed', label: '관측 TKG', duration: 2600, road: 'observed', map: 'observed' },
   { key: 'trajectory', label: 'DTGCA 예측', duration: 3600, road: 'trajectory', map: 'trajectory', future: true,
     detail: '같은 미래 시점의 차량별 궤적과 5초 후 기동입니다.' },

@@ -1,6 +1,6 @@
 import {
   cameraStages as stages, createTopview, createVehiclePicker, describePredictionEdges, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
-} from './research-prevention.mjs?v=8';
+} from './research-prevention.mjs?v=9';
 import { createDepthReadout, fillDepthScale } from './research-depth.mjs?v=3';
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');

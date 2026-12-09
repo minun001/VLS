@@ -2,7 +2,7 @@ import {
   actionLabels, drawInteraction, drawPairedMap, drawRoad, egoObservationLegend, egoObservationSummary,
   frameAt, illustrationScenes, insideForwardRoi, integratedLegend, scenarioManeuver,
 } from './visualization.mjs?v=7';
-import { createVehiclePicker } from './research-prevention.mjs?v=8';
+import { createVehiclePicker } from './research-prevention.mjs?v=9';
 import { fillDepthScale } from './research-depth.mjs?v=3';
 
 const stages = [
