@@ -1,6 +1,6 @@
 import {
   cameraStages, createTopview, createVehiclePicker, describePredictionEdges, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
-} from './research-prevention.mjs?v=9';
+} from './research-prevention.mjs?v=10';
 import { createDepthReadout, fillDepthScale } from './research-depth.mjs?v=3';
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -426,7 +426,13 @@ if (comparison) {
   }
   addEventListener('hashchange', revealLinkedComparison);
   revealLinkedComparison();
-  loadPreventionReplay('prevention-gap-change').then(replay => mount(comparison, replay)).catch(() => {
-    comparison.querySelector('[data-compare-loading]').textContent = '영상과 일치하는 PREVENTION 분석 자료를 불러오지 못했습니다.';
-  });
+  function loadOpenComparison() {
+    if (disclosure && !disclosure.open) return;
+    disclosure?.removeEventListener('toggle', loadOpenComparison);
+    loadPreventionReplay('prevention-gap-change').then(replay => mount(comparison, replay)).catch(() => {
+      comparison.querySelector('[data-compare-loading]').textContent = '영상과 일치하는 PREVENTION 분석 자료를 불러오지 못했습니다.';
+    });
+  }
+  disclosure?.addEventListener('toggle', loadOpenComparison);
+  loadOpenComparison();
 }

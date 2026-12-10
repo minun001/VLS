@@ -29,7 +29,7 @@ export const cameraStages = [
       ['line', '#f3bf82', 'DTGCA 궤적 (차량 색)'], ['dash', layerColors.forecast, '예측 엣지']] },
 ];
 
-export async function loadPreventionReplay(id) {
+export async function loadPreventionReplay(id, preloadSource) {
   const catalogue = await publicStudyScenes;
   const scene = catalogue.find(item => item.id === id);
   const video = scene?.assets.find(asset => asset.scope === 'frame_comparison_video');
@@ -39,6 +39,7 @@ export async function loadPreventionReplay(id) {
   if (!source || !analysis) throw new Error('공개 PREVENTION 영상과 분석 자료를 찾을 수 없습니다.');
   const videoUrl = new URL(source);
   videoUrl.searchParams.set('v', video.sha256.slice(0, 12));
+  preloadSource?.(videoUrl.href);
   const analysisUrl = new URL(analysis);
   analysisUrl.searchParams.set('v', asset.sha256.slice(0, 12));
   const response = await fetch(analysisUrl, { credentials: 'omit' });

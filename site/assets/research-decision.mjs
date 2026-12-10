@@ -1,6 +1,6 @@
 import {
   cameraStages, createTopview, createVehiclePicker, describePredictionEdges, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
-} from './research-prevention.mjs?v=9';
+} from './research-prevention.mjs?v=10';
 import { createDepthReadout, fillDepthScale } from './research-depth.mjs?v=3';
 
 const stages = [
@@ -44,7 +44,7 @@ function stroke(context, points, color, width = 1, pattern = []) {
   context.setLineDash([]);
 }
 
-function mount(root, { source, layout, timeline, anchor, reference, masks, groundMasks }) {
+function mount(root, { layout, timeline, anchor, reference, masks, groundMasks }) {
   const get = name => root.querySelector('[data-decision-' + name + ']');
   const video = get('video');
   const canvas = get('view');
@@ -303,13 +303,17 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
     }
   }
 
+  const frameAtPlayhead = () => Math.floor(video.currentTime * layout.fps + .025);
+
   function clock() {
-    decodedFrame(Math.floor(video.currentTime * layout.fps + .025));
+    decodedFrame(frameAtPlayhead());
   }
 
   function playClip() {
-    video.play().catch(() => {
-      if (current === 0 && playback === 'playing' && video.paused && pendingStage === null) stop('paused');
+    video.play().catch(error => {
+      if (current !== 0 || playback !== 'playing' || !video.paused || pendingStage !== null) return;
+      stop(ready ? 'paused' : 'ready');
+      if (!ready && error.name === 'NotAllowedError') loading.textContent = '재생 버튼을 눌러 원본 영상을 시작하세요.';
     });
   }
 
@@ -343,12 +347,12 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
   }
 
   function start(rewind) {
-    if (!ready || playback === 'playing') return;
+    if (play.disabled || playback === 'playing') return;
     autoStart = false;
     updatePlayback('playing');
     if (rewind) visit(0);
     if (current === 0 && pendingStage === null) playClip();
-    frameRequest = requestAnimationFrame(tick);
+    if (ready) frameRequest = requestAnimationFrame(tick);
   }
 
   const stageButtons = stages.map(({ label, key }, index) => {
@@ -410,11 +414,19 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
     stageButtons.forEach(item => { item.disabled = true; });
   }
 
-  video.addEventListener('loadedmetadata', () => {
-    if (!hasSourceLayout(video, layout)) fail('원본 영상과 기준 프레임 자료가 일치하지 않습니다.');
-  });
-  video.addEventListener('loadeddata', () => {
-    if (!hasSourceLayout(video, layout) || ready) return;
+  function validateLayout() {
+    if (video.readyState === 0 || hasSourceLayout(video, layout)) return true;
+    fail('원본 영상과 기준 프레임 자료가 일치하지 않습니다.');
+    return false;
+  }
+
+  function initializeFrame() {
+    if (ready || video.readyState < 2 || video.seeking || !validateLayout()) return;
+    // The replay loop resets to this cached frame even when playback was needed to load it.
+    if (frameAtPlayhead() !== 0) {
+      seek(0);
+      return;
+    }
     drawSourceFrame(video, firstSource, firstSource.getContext('2d'), layout);
     ready = true;
     root.dataset.decisionFrame = '0';
@@ -433,11 +445,17 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
       video.requestVideoFrameCallback(onFrame);
     }
     updateStage();
-    autoplay();
+    if (playback === 'playing') frameRequest = requestAnimationFrame(tick);
+    else autoplay();
+  }
+
+  video.addEventListener('loadedmetadata', validateLayout);
+  for (const event of ['loadeddata', 'canplay', 'playing']) video.addEventListener(event, initializeFrame);
+  // A paused seek can finish without another video-frame callback.
+  video.addEventListener('seeked', () => {
+    initializeFrame();
+    clock();
   });
-  // A paused seek can finish without another video-frame callback. The seek target
-  // lies inside the verified constant-rate frame, so seeked can render it directly.
-  video.addEventListener('seeked', clock);
   video.addEventListener('ended', () => {
     if (current === 0 && playback === 'playing') visit(1);
   });
@@ -467,10 +485,18 @@ function mount(root, { source, layout, timeline, anchor, reference, masks, groun
     if (playback === 'playing') stop('paused');
   });
   new ResizeObserver(draw).observe(canvas);
-  video.src = source;
+  // A user gesture can start the media when mobile preload is limited to metadata.
+  play.disabled = false;
+  if (video.error) fail('PREVENTION 원본 영상을 열 수 없습니다.');
+  else if (validateLayout()) initializeFrame();
 }
 
 const hero = document.querySelector('[data-research-decision]');
-if (hero) loadPreventionReplay('prevention-lane-keeping').then(replay => mount(hero, replay)).catch(() => {
-  hero.querySelector('[data-decision-loading]').textContent = '같은 프레임의 PREVENTION 영상과 저장 결과를 불러오지 못했습니다.';
-});
+if (hero) {
+  const video = hero.querySelector('[data-decision-video]');
+  loadPreventionReplay('prevention-lane-keeping', source => { video.src = source; })
+    .then(replay => mount(hero, replay))
+    .catch(() => {
+      hero.querySelector('[data-decision-loading]').textContent = '같은 프레임의 PREVENTION 영상과 저장 결과를 불러오지 못했습니다.';
+    });
+}
