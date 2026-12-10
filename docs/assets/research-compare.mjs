@@ -1,9 +1,16 @@
 import {
-  cameraStages as stages, createTopview, createVehiclePicker, describePredictionEdges, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
+  cameraStages, createTopview, createVehiclePicker, describePredictionEdges, drawSourceFrame, drawVerifiedLayers, hasSourceLayout, loadPreventionReplay, predictionTimes,
 } from './research-prevention.mjs?v=9';
 import { createDepthReadout, fillDepthScale } from './research-depth.mjs?v=3';
 
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const stages = [
+  ['perception', ['roi', 'distance', 'topview']],
+  ['observation', ['observed', 'dtgca']],
+].flatMap(([category, keys]) => cameraStages
+  .filter(stage => keys.includes(stage.key))
+  .map(stage => ({ ...stage, category })));
+const firstStage = category => stages.findIndex(stage => stage.category === category);
 
 function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
   const get = name => root.querySelector('[data-compare-' + name + ']');
@@ -25,6 +32,7 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
   const description = get('description');
   const time = get('time-label');
   const views = get('views');
+  const categoryButtons = [...get('categories').querySelectorAll('[data-compare-category]')];
   const horizons = get('horizons');
   const roadLabel = get('road-label');
   const depthToggle = get('depth');
@@ -45,11 +53,11 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
   let frameTime = 0;
   let original = false;
   let depthOverride = null;
-  let automatic = !motion.matches;
+  let automatic = false;
   let stepping = false;
   let ready = false;
   let visible = false;
-  let pendingPlay = !motion.matches;
+  let pendingPlay = false;
   let lastTick = null;
   let animation = null;
   let lastRender = '';
@@ -61,7 +69,9 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
   const updateVehicles = createVehiclePicker(canvas, mapCanvas, vehicleList, focusVehicle);
 
   const isPlaying = () => nativeClock ? !video.paused : stepping;
-  const showDepth = () => depthOverride ?? stages[stageIndex].key === 'distance';
+  const currentStage = () => stages[stageIndex];
+  const depthAvailable = () => currentStage().category === 'perception' || currentStage().key === 'dtgca';
+  const showDepth = () => depthAvailable() && (depthOverride ?? currentStage().key === 'distance');
 
   function button(text, listener) {
     const item = document.createElement('button');
@@ -72,25 +82,36 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
   }
 
   const horizonButtons = predictionTimes.map(time => button('+' + time + '초', () => {
+    freezeAnalysis();
     horizon = time;
     updateStage();
     draw();
   }));
   horizons.append(...horizonButtons);
-  const stageButtons = stages.map(({ name, key }, index) => button(name, () => {
-    if (key === 'distance') depthOverride = null;
+  const stageButtons = stages.map(({ name }, index) => button(name, () => selectStage(index)));
+  get('stages').replaceChildren(...stageButtons);
+  for (const control of categoryButtons) {
+    control.addEventListener('click', () => selectStage(firstStage(control.dataset.compareCategory)));
+  }
+
+  function freezeAnalysis() {
     pendingPlay = false;
     automatic = false;
+    pausePlayback(true);
+  }
+
+  function selectStage(index) {
+    const next = stages[index];
+    if (next.key === 'distance' || next.category !== currentStage().category) depthOverride = null;
+    freezeAnalysis();
     original = false;
     stageIndex = index;
-    pausePlayback(true);
     updateStage();
     draw();
-  }));
-  get('stages').replaceChildren(...stageButtons);
+  }
 
   function updateStage() {
-    const { key, name, detail, legend: entries } = stages[stageIndex];
+    const { key, name, detail, legend: entries, category } = currentStage();
     description.textContent = detail;
     canvas.setAttribute('aria-label', '동일 시각의 PREVENTION 장면 · ' + (original ? '원본 영상' : name));
     mapCanvas.setAttribute('aria-label', '같은 PREVENTION 프레임의 Top View · ' + name +
@@ -98,6 +119,7 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
     horizons.hidden = key !== 'dtgca';
     horizonButtons.forEach((control, index) => control.setAttribute('aria-pressed', String(horizon === predictionTimes[index])));
     const colored = showDepth();
+    depthToggle.hidden = !depthAvailable();
     depthToggle.setAttribute('aria-pressed', String(colored));
     depthScale.hidden = !colored;
     const shown = colored ? entries.filter(([shape]) => shape !== 'fill') : entries;
@@ -113,7 +135,14 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
     }));
     legend.hidden = !shown.length;
     toggle.setAttribute('aria-checked', String(original));
-    stageButtons.forEach((item, index) => item.setAttribute('aria-pressed', String(index === stageIndex)));
+    for (const control of categoryButtons) {
+      control.setAttribute('aria-pressed', String(control.dataset.compareCategory === category));
+    }
+    stageButtons.forEach((item, index) => {
+      item.hidden = stages[index].category !== category;
+      item.setAttribute('aria-pressed', String(index === stageIndex));
+    });
+    root.dataset.compareCategory = category;
     root.dataset.compareView = original ? 'original' : 'method';
     root.dataset.compareStage = key;
     root.dataset.compareHorizon = key === 'dtgca' ? String(horizon) : '';
@@ -122,7 +151,7 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
   function draw() {
     if (!ready || lastDecoded === null) return;
     const frame = lastDecoded;
-    const stage = stages[stageIndex];
+    const stage = currentStage();
     const colored = showDepth();
     const key = [frame, stageIndex, original, horizon, focused, colored].join('/');
     if (key === lastRender) return;
@@ -140,14 +169,14 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
     }
 
     const mapNodes = record.topview.actors.filter(actor => actor.xy).length;
-    const mapped = 'TKG 좌표 ' + mapNodes + ' / ROI ' + record.actors.length + '대';
+    const mapped = 'Top View · TKG 좌표 ' + mapNodes + ' / ROI ' + record.actors.length + '대';
     if (stage.key === 'dtgca') {
       const projectionCount = record.actors.filter(actor => actor.path.some(point => point?.time === horizon)).length;
       const forecastCount = record.topview.actors.filter(actor => actor.forecast.some(point => point.time === horizon)).length;
-      roadLabel.textContent = original ? '원본' : '+' + horizon + '초 투영 ' + projectionCount + '대';
+      roadLabel.textContent = original ? 'Road View · 원본' : 'Road View · +' + horizon + '초 투영 ' + projectionCount + '대';
       mapCount.textContent = mapped + ' · 예측 ' + forecastCount + '대';
     } else {
-      roadLabel.textContent = original ? '원본' : '';
+      roadLabel.textContent = original ? 'Road View · 원본' : '';
       mapCount.textContent = mapped;
     }
     roiCount.hidden = original || !stage.showRoiCount;
@@ -162,9 +191,7 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
   function focusVehicle(index) {
     if (lastDecoded === null || (index === null && focused === null)) return;
     if (index !== null && !timeline[lastDecoded].topview.actors[index]?.xy) return;
-    pendingPlay = false;
-    automatic = false;
-    pausePlayback(true);
+    freezeAnalysis();
     focused = index === focused ? null : index;
     if (focused !== null) original = false;
     updateStage();
@@ -181,9 +208,12 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
     draw();
   }
 
+  function frameAtPlayhead() {
+    return Math.min(layout.frameCount - 1, Math.floor(video.currentTime * layout.fps + .025));
+  }
+
   function acceptSeekedFrame() {
-    const frame = Math.min(layout.frameCount - 1, Math.floor(video.currentTime * layout.fps + .025));
-    acceptFrame(frame);
+    acceptFrame(frameAtPlayhead());
   }
 
   function seekFrame(frame) {
@@ -200,10 +230,11 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
     lastTick = now;
     if (automatic) {
       stageTime += elapsed;
-      const duration = stages[stageIndex].key === 'dtgca' ? 3.4 : 1.8;
+      const { key, category } = currentStage();
+      const duration = key === 'dtgca' ? 3.4 : 1.8;
       if (stageTime >= duration) {
         stageTime -= duration;
-        stageIndex = (stageIndex + 1) % stages.length;
+        stageIndex = stages[stageIndex + 1]?.category === category ? stageIndex + 1 : firstStage(category);
         updateStage();
         draw();
       }
@@ -236,7 +267,11 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
   function pausePlayback(freeze = false) {
     stepping = false;
     video.pause();
-    if (freeze && lastDecoded !== null && video.seeking) seekFrame(lastDecoded);
+    if (freeze && lastDecoded !== null) {
+      // Keep the visible decoded frame if the media clock or a pending seek has advanced.
+      if (video.seeking || frameAtPlayhead() !== lastDecoded) seekFrame(lastDecoded);
+      slider.value = String(lastDecoded);
+    }
     updatePlayback();
   }
 
@@ -297,6 +332,7 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
     pausePlayback();
     toggle.disabled = true;
     depthToggle.disabled = true;
+    for (const control of categoryButtons) control.disabled = true;
     play.disabled = true;
     slider.disabled = true;
     readout.hidden = true;
@@ -332,6 +368,7 @@ function mount(root, { scene, source, layout, timeline, masks, groundMasks }) {
     slider.disabled = false;
     toggle.disabled = false;
     depthToggle.disabled = false;
+    for (const control of categoryButtons) control.disabled = false;
     updatePlayback();
     playWhenVisible();
   });
